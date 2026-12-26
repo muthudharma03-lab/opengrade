@@ -1,0 +1,40 @@
+@import "tailwindcss";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+/* One dark theme, one accent (signal green), one warning (amber).
+   Everything else is greys so the data carries the color. */
+@theme {
+  --color-ink: #e9ece8;
+  --color-ink-2: #a3aba4;
+  --color-ink-3: #6c756e;
+  --color-bg: #0b0e0c;
+  --color-panel: #121714;
+  --color-panel-2: #18201b;
+  --color-line: #243029;
+  --color-accent: #3ddc84;
+  --color-accent-dim: #1f6b43;
+  --color-warn: #f2b34b;
+  --color-bad: #f0645a;
+  --color-field: #0f1411;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html { background: var(--color-bg); color: var(--color-ink); }
+body { font-family: var(--font-sans); font-feature-settings: "tnum" 1; }
+.num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+.label { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .1em; font-weight: 600; font-size: .75rem; color: var(--color-ink-3); }
+a { text-underline-offset: 3px; }
+table.data { width: 100%; border-collapse: collapse; font-size: .875rem; }
+table.data th { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; font-size: .72rem; color: var(--color-ink-3); text-align: right; padding: .5rem .6rem; border-bottom: 1px solid var(--color-line); white-space: nowrap; position: sticky; top: 0; background: var(--color-panel); }
+table.data td { padding: .45rem .6rem; text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.data th:first-child, table.data td:first-child, table.data .l { text-align: left; }
+table.data tbody tr:hover td { background: var(--color-panel-2); }
