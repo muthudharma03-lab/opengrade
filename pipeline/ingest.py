@@ -51,7 +51,7 @@ def load(con: duckdb.DuckDBPyConnection, src: Source, files: list[tuple[Path, di
         parts.append(
             f"SELECT *, '{m['source']}' AS _source, '{m['url']}' AS _source_url, "
             f"'{m['license']}' AS _license, TIMESTAMP '{m['ingested_at'][:19]}' AS _ingested_at "
-            f"FROM read_parquet('{path}', union_by_name=true)"
+            f"FROM read_parquet('{path.as_posix()}', union_by_name=true)"
         )
     con.execute(f"CREATE OR REPLACE TABLE raw_{src.name} AS " + " UNION ALL BY NAME ".join(parts))
 
@@ -62,6 +62,7 @@ def main(argv=None):
     ap.add_argument("--only", nargs="*", help="subset of sources")
     a = ap.parse_args(argv)
     lo, hi = (int(x) for x in a.seasons.split("-"))
+    DB.parent.mkdir(parents=True, exist_ok=True)   # data/ isn't in the zip or git
     con = duckdb.connect(str(DB))
     con.execute("""CREATE TABLE IF NOT EXISTS manifest (source TEXT, season INT, url TEXT,
         sha256 TEXT, bytes BIGINT, last_modified TEXT, license TEXT, attribution TEXT,
