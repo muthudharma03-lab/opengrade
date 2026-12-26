@@ -50,7 +50,7 @@ export default async function Methodology() {
           </table>
         </div>
         <div className="text-sm text-ink-2 mt-3 space-y-2">
-          <p>Numbers are correlations between this season and next season for players qualified in both. &quot;Raw&quot; is the unadjusted primary stat (EPA per dropback for QBs, receiving EPA per team dropback for WR/TE, EPA per carry for RBs). Green means our rating predicted next season at least as well as the raw stat.</p>
+          <p>Numbers are correlations between this season and next season for players qualified in both. &quot;Raw&quot; is the unadjusted primary stat (EPA per dropback for QBs, receiving EPA per team dropback for WR/TE, EPA per carry for RBs). Blue means our rating predicted next season at least as well as the raw stat.</p>
           <p><b>What this tells you honestly:</b> for QBs, opponent-adjusted EPA per dropback carries nearly all the signal, so the other components get little or no weight, and the rating predicts next season about as well as raw EPA per dropback, not better. For receivers, the rating is more stable year to year than raw production. The TE rating does not yet beat raw receiving value, so treat it as low confidence. Running back efficiency barely repeats from year to year for anyone, which is why RB ranges are very wide.</p>
         </div>
       </Panel>

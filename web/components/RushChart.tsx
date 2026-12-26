@@ -33,7 +33,7 @@ export default async function RushChart({ playerId, season }: { playerId: string
           );
         })}
       </svg>
-      <p className="text-xs text-ink-3 mt-1">Bar height = share of carries. Green = better EPA per carry than the league in that gap, amber = worse. {r.data.note}</p>
+      <p className="text-xs text-ink-3 mt-1">Bar height = share of carries. Blue = better EPA per carry than the league in that gap, red = worse. {r.data.note}</p>
     </div>
   );
 }
