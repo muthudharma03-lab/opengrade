@@ -29,6 +29,8 @@ SOURCES = {
                       "CC-BY 4.0", "nflverse"),
     "ftn": Source("ftn", "ftn_charting/ftn_charting_{season}.parquet", 2022,
                   "CC-BY-SA 4.0", "FTN Data via nflverse"),
+    "snaps": Source("snaps", "snap_counts/snap_counts_{season}.parquet", 2012,
+                    "CC-BY 4.0 (nflverse); counts originate from Pro Football Reference", "nflverse, from Pro Football Reference"),
     "players": Source("players", "players/players.parquet", None,
                       "CC-BY 4.0", "nflverse"),
     "games": Source("games", "schedules/games.parquet", None,

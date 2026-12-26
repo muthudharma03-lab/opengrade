@@ -42,7 +42,7 @@ export default async function Methodology() {
                 <td className="l font-semibold">{p.position}</td>
                 <td className="l text-xs" style={{ whiteSpace: "normal", minWidth: 280 }}>{Object.entries(p.weights).map(([k, w]) => <div key={k}>{p.labels[k]} <b className="num">{(w * 100).toFixed(0)}%</b></div>)}</td>
                 <td className="num">{p.n_pairs}</td>
-                <td className={`num ${p.rating_predicts_next_eff >= p.raw_predicts_next_eff ? "text-accent" : "text-warn"}`}>{p.rating_predicts_next_eff.toFixed(2)}</td>
+                <td className={`num ${p.rating_predicts_next_eff >= p.raw_predicts_next_eff ? "text-good" : "text-bad"}`}>{p.rating_predicts_next_eff.toFixed(2)}</td>
                 <td className="num">{p.raw_predicts_next_eff.toFixed(2)}</td>
                 <td className="num">{p.rating_year_to_year.toFixed(2)}</td><td className="num">{p.raw_year_to_year.toFixed(2)}</td>
               </tr>

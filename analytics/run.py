@@ -9,12 +9,14 @@ from .adjusted import adjusted_table, ALPHA
 from .ratings import position_ratings, MODEL_VERSION
 from .tables import ALL
 from .maps import build_maps
+from .player_stats import ALL as STATS_SQL
 
 DB = Path(__file__).resolve().parents[1] / "data" / "warehouse.duckdb"
 
 
 def main():
     con = duckdb.connect(str(DB))
+    con.execute("PRAGMA disable_progress_bar")
     for q in ALL:
         con.execute(q)
     adj = adjusted_table(con)
@@ -35,6 +37,8 @@ def main():
     con.execute("INSERT INTO model_meta VALUES ('TEAM', ?)",
                 [json.dumps({"model_version": "adjusted-v1.0", "ridge_alpha": ALPHA})])
     build_maps(con)
+    for q in STATS_SQL:
+        con.execute(q)
     con.close()
 
 

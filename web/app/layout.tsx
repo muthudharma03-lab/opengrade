@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
-  ["/", "Home"], ["/teams", "Teams"], ["/rankings", "Rankings"],
+  ["/", "Home"], ["/teams", "Teams"], ["/stats", "Stats"], ["/rankings", "Ratings"],
   ["/methodology", "Methodology"], ["/glossary", "Glossary"],
 ] as const;
 

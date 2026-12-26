@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { api, Model, RatingRow } from "@/lib/api";
+import { api, GlossaryItem, Model, PlayerStats, RatingRow } from "@/lib/api";
 import { f, ordinal, tone } from "@/lib/format";
 import { Panel, RatingBar, Source, Term } from "@/components/ui";
 import { RatingHistory } from "@/components/charts";
 import PassMap from "@/components/PassMap";
 import RushChart from "@/components/RushChart";
+import StatTiers from "@/components/StatTiers";
 
 type Bio = { player_id: string; name: string; position: string; latest_team: string; college_name: string; height: number; weight: number; draft_year: number; draft_round: number; draft_pick: number; rookie_season: number };
 
@@ -17,17 +18,23 @@ export default function Page({ params, searchParams }: PageProps<"/players/[id]"
 async function PlayerView({ p, sp }: { p: PageProps<"/players/[id]">["params"]; sp: PageProps<"/players/[id]">["searchParams"] }) {
   const { id } = await p;
   let r;
-  try { r = await api<{ bio: Bio; seasons: RatingRow[]; model: Model }>(`/api/players/${id}`); } catch { notFound(); }
-  const { bio, seasons, model } = r.data;
+  try { r = await api<{ bio: Bio; seasons: RatingRow[]; model: Model; stats: PlayerStats | null; pos_group: string | null }>(`/api/players/${id}`); } catch { notFound(); }
+  const { bio, seasons, model, stats } = r.data;
+  const g = await api<GlossaryItem[]>("/api/glossary");
+  const glossary = Object.fromEntries(g.data.map((x) => [x.key, x]));
+  const allSeasons = [...new Set([...seasons.map((s) => s.season!), ...(stats?.seasons.map((s) => s.season!) ?? [])])].sort();
   const want = Number((await sp).season);
-  const cur = seasons.find((s) => s.season === want) ?? seasons[seasons.length - 1];
+  const sel = allSeasons.includes(want) ? want : allSeasons[allSeasons.length - 1];
+  const cur = seasons.find((s) => s.season === sel);
+  const statSeason = stats?.seasons.find((s) => s.season === sel);
+  const rated = ["QB", "WR", "TE", "RB"].includes(bio.position);
   const keys = Object.keys(model.weights ?? {});
   const role = bio.position === "QB" ? "passer" : "receiver";
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="label">{bio.position} · {cur?.team ?? bio.latest_team}</div>
+          <div className="label">{stats?.group_label ?? bio.position} · {cur?.team ?? statSeason?.team ?? bio.latest_team}</div>
           <h1 className="font-display text-5xl font-bold uppercase">{bio.name}</h1>
           <p className="text-sm text-ink-3 mt-1">
             {bio.college_name}{bio.draft_year ? ` · Drafted ${bio.draft_year}, round ${bio.draft_round}, pick ${bio.draft_pick}` : bio.rookie_season ? ` · Rookie ${bio.rookie_season}` : ""}
@@ -35,14 +42,22 @@ async function PlayerView({ p, sp }: { p: PageProps<"/players/[id]">["params"]; 
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {seasons.map((s) => (
-            <Link key={s.season} href={`/players/${id}?season=${s.season}`}
-              className={`px-2 py-0.5 rounded text-xs num border ${s.season === cur?.season ? "border-accent text-accent" : "border-line text-ink-3 hover:text-ink"}`}>{s.season}</Link>
+          {allSeasons.map((y) => (
+            <Link key={y} href={`/players/${id}?season=${y}`}
+              className={`px-2 py-0.5 rounded text-xs num border ${y === sel ? "border-accent text-accent" : "border-line text-ink-3 hover:text-ink"}`}>{y}</Link>
           ))}
         </div>
       </div>
 
-      {!cur ? <Panel><p className="text-ink-3">No rated seasons for this player yet. Ratings currently cover QB, WR, TE and RB.</p></Panel> : (
+      {stats && (
+        <Panel title={`Stats · ${sel}`}>
+          {stats.not_public && <p className="text-xs text-ink-2 mb-4 max-w-3xl border-l-2 border-accent pl-3"><b className="text-ink">What&apos;s not here and why.</b> {stats.not_public}</p>}
+          <StatTiers stats={stats} season={sel} glossary={glossary} />
+        </Panel>
+      )}
+
+      {!cur ? (rated ? <Panel><p className="text-ink-3 text-sm">No OpenGrade rating for {sel}. This player didn&apos;t reach the minimum plays to be rated.</p></Panel>
+        : <p className="text-xs text-ink-3">OpenGrade ratings cover QB, WR, TE and RB. Other positions show stats only. <Link href="/methodology" className="text-accent">Why →</Link></p>) : (
         <>
           <div className="grid lg:grid-cols-3 gap-6">
             <Panel title={<><Term k="rating">OpenGrade rating</Term> · {cur.season}</>}>
@@ -89,9 +104,9 @@ async function PlayerView({ p, sp }: { p: PageProps<"/players/[id]">["params"]; 
               <Panel title={`Target map · ${cur.season}`}><PassMap playerId={id} season={cur.season!} role="receiver" /></Panel>
             </>
           )}
-          <Source meta={r.meta} />
         </>
       )}
+      <Source meta={r.meta} extra="Snap counts: Pro Football Reference via nflverse." />
     </div>
   );
 }

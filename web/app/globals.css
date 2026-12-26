@@ -8,21 +8,22 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
-/* One dark theme, one accent (signal green), one warning (amber).
-   Everything else is greys so the data carries the color. */
+/* Navy broadcast theme. Gold is the brand and UI accent (links, active tabs).
+   Data uses blue for good and red for bad, so the two never get confused. */
 @theme {
-  --color-ink: #e9ece8;
-  --color-ink-2: #a3aba4;
-  --color-ink-3: #6c756e;
-  --color-bg: #0b0e0c;
-  --color-panel: #121714;
-  --color-panel-2: #18201b;
-  --color-line: #243029;
-  --color-accent: #3ddc84;
-  --color-accent-dim: #1f6b43;
-  --color-warn: #f2b34b;
-  --color-bad: #f0645a;
-  --color-field: #0f1411;
+  --color-ink: #f2f5fa;
+  --color-ink-2: #a9b6cc;
+  --color-ink-3: #71819b;
+  --color-bg: #0b1526;
+  --color-panel: #13213a;
+  --color-panel-2: #1a2c4b;
+  --color-line: #253a5e;
+  --color-accent: #f5b700;
+  --color-accent-dim: #7a5c00;
+  --color-good: #34c3ff;
+  --color-warn: #f4a3a5;
+  --color-bad: #ff5a5f;
+  --color-field: #0e1a30;
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;

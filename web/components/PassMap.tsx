@@ -6,7 +6,7 @@ type Play = { week: number; opp: string; air_yards: number; yac: number | null; 
 type Split = { bucket?: string; att: number; comp_pct?: number; td?: number; int?: number; epa?: number; yds_att?: number };
 type Resp = { plays: Play[]; splits: { total: Split; by_depth: Split[]; by_lane: Split[] }; note: string };
 
-const COLORS = { COMP: "#5aa9ff", INC: "#6c756e", TD: "#3ddc84", INT: "#f0645a" } as const;
+const COLORS = { COMP: "#34c3ff", INC: "#71819b", TD: "#f5b700", INT: "#ff5a5f" } as const;
 const FILTERS = [
   ["play_action", "Play action"], ["blitz", "Blitzed"], ["out_of_pocket", "Out of pocket"], ["screen", "Screens"],
 ] as const;
@@ -37,7 +37,7 @@ export default function PassMap({ playerId, season, role }: { playerId: string; 
         <div className="flex flex-wrap gap-1.5 mb-2">
           {FILTERS.map(([k, label]) => (
             <button key={k} onClick={() => cycle(k)} title="Click: only these → exclude these → all"
-              className={`px-2 py-0.5 text-xs rounded border ${filt[k] === true ? "border-accent text-accent" : filt[k] === false ? "border-warn text-warn line-through" : "border-line text-ink-3"}`}>{label}</button>
+              className={`px-2 py-0.5 text-xs rounded border ${filt[k] === true ? "border-accent text-accent" : filt[k] === false ? "border-bad text-bad line-through" : "border-line text-ink-3"}`}>{label}</button>
           ))}
           <select value={down ?? ""} onChange={(e) => setDown(e.target.value ? Number(e.target.value) : undefined)}
             className="bg-bg border border-line rounded text-xs px-1 text-ink-2">
@@ -46,15 +46,15 @@ export default function PassMap({ playerId, season, role }: { playerId: string; 
         </div>
         <div className="relative rounded overflow-hidden border border-line bg-field" style={{ width: W }}>
           <svg width={W} height={H} role="img" aria-label="Pass locations by depth and lane">
-            {[-26.65 + 17.77, -26.65 + 35.53].map((v) => <line key={v} x1={x(v)} x2={x(v)} y1={0} y2={H} stroke="#243029" strokeDasharray="4 4" />)}
+            {[-26.65 + 17.77, -26.65 + 35.53].map((v) => <line key={v} x1={x(v)} x2={x(v)} y1={0} y2={H} stroke="#253a5e" strokeDasharray="4 4" />)}
             {[0, 10, 20, 30, 40, 50].map((d) => (
-              <g key={d}><line x1={0} x2={W} y1={y(d)} y2={y(d)} stroke={d === 0 ? "#4a5a50" : "#1d2621"} strokeWidth={d === 0 ? 2 : 1} />
-                <text x={4} y={y(d) - 3} fontSize={10} fill="#6c756e">{d === 0 ? "LOS" : d}</text></g>
+              <g key={d}><line x1={0} x2={W} y1={y(d)} y2={y(d)} stroke={d === 0 ? "#3d5480" : "#1a2c4b"} strokeWidth={d === 0 ? 2 : 1} />
+                <text x={4} y={y(d) - 3} fontSize={10} fill="#71819b">{d === 0 ? "LOS" : d}</text></g>
             ))}
-            {["LEFT", "MIDDLE", "RIGHT"].map((l, i) => <text key={l} x={x(-26.65 + 17.77 * (i + 0.5))} y={14} fontSize={10} fill="#4a5a50" textAnchor="middle">{l}</text>)}
+            {["LEFT", "MIDDLE", "RIGHT"].map((l, i) => <text key={l} x={x(-26.65 + 17.77 * (i + 0.5))} y={14} fontSize={10} fill="#3d5480" textAnchor="middle">{l}</text>)}
             {data?.plays.filter((p) => show[p.result]).map((p, i) => (
               <circle key={i} cx={x(p.x_approx)} cy={y(p.air_yards)} r={p.result === "TD" || p.result === "INT" ? 5 : 3.5}
-                fill={COLORS[p.result]} fillOpacity={p.result === "INC" ? 0.5 : 0.85} stroke="#0b0e0c" strokeWidth={0.6}
+                fill={COLORS[p.result]} fillOpacity={p.result === "INC" ? 0.5 : 0.85} stroke="#0b1526" strokeWidth={0.6}
                 onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} />
             ))}
           </svg>
@@ -72,7 +72,7 @@ export default function PassMap({ playerId, season, role }: { playerId: string; 
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-warn/90 mt-2 max-w-[360px]">{data?.note}</p>
+        <p className="text-[11px] text-ink-2 mt-2 max-w-[360px]">{data?.note}</p>
       </div>
 
       <div className="min-w-0 space-y-4">

@@ -37,7 +37,7 @@ export default async function Home() {
         </Panel>
         <Panel title="Offense vs defense, opponent-adjusted" className="lg:col-span-3">
           <TeamScatter teams={teams.data} />
-          <p className="text-xs text-ink-3">Click a team. Green ring = top-8 Team Efficiency.</p>
+          <p className="text-xs text-ink-3">Click a team. Blue ring = top-8 Team Efficiency.</p>
         </Panel>
       </div>
 
@@ -47,7 +47,7 @@ export default async function Home() {
             <ol className="space-y-2">
               {r.data.players.slice(0, 6).map((p) => (
                 <li key={p.player_id} className="flex items-center gap-3">
-                  <span className="num w-7 text-lg" style={{ color: "var(--color-accent)" }}>{f.rating(p.rating)}</span>
+                  <span className="num w-7 text-lg" style={{ color: "var(--color-good)" }}>{f.rating(p.rating)}</span>
                   <Link href={`/players/${p.player_id}?season=${season}`} className="flex-1 truncate hover:text-accent">{p.name}</Link>
                   <span className="text-xs text-ink-3 w-8">{p.team}</span>
                   <RatingBar value={p.rating} lo={p.rating_lo} hi={p.rating_hi} width={60} />

@@ -11,6 +11,36 @@ export const ordinal = (n: number) => {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
 
-/** Colour for a 0-100 percentile: green high, amber middle, red low. */
+/** Colour for a 0-100 percentile: blue high, white middle, red low. */
 export const tone = (p: number) =>
-  p >= 75 ? "var(--color-accent)" : p >= 40 ? "var(--color-ink)" : p >= 20 ? "var(--color-warn)" : "var(--color-bad)";
+  p >= 75 ? "var(--color-good)" : p >= 40 ? "var(--color-ink)" : p >= 20 ? "var(--color-warn)" : "var(--color-bad)";
+
+/** Format a stat by the catalog's format code. */
+export function fmtStat(v: unknown, fmt: string): string {
+  if (v == null || (typeof v === "number" && !Number.isFinite(v))) return "—";
+  const n = Number(v);
+  switch (fmt) {
+    case "int": return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(1);
+    case "d1": return n.toFixed(1);
+    case "d2": return n.toFixed(2);
+    case "pct": return (n * 100).toFixed(1) + "%";
+    case "pct1": return (n >= 0 ? "+" : "") + n.toFixed(1);
+    case "pctp": return (n >= 0 ? "+" : "") + (n * 100).toFixed(1);
+    case "plus2": return (n >= 0 ? "+" : "") + n.toFixed(2);
+    default: return String(v);
+  }
+}
+
+export const TIERS = [
+  { key: "beginner", label: "Beginner", blurb: "The box score: the numbers you hear on a broadcast." },
+  { key: "intermediate", label: "Intermediate", blurb: "Rates and per-game numbers that account for volume." },
+  { key: "advanced", label: "Advanced", blurb: "Efficiency and value stats that adjust for situation." },
+] as const;
+
+/** Plain-language qualifier, e.g. "att >= 150" -> "150+ pass attempts". */
+export function qualifyText(q: string) {
+  const m = q.match(/(\w+) >= (\d+)/);
+  if (!m) return q;
+  const names: Record<string, string> = { att: "pass attempts", car: "carries", tgt: "targets", off_snaps: "offensive snaps", def_snaps: "defensive snaps", games: "games" };
+  return `${m[2]}+ ${names[m[1]] ?? m[1]}`;
+}

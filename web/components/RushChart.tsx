@@ -15,7 +15,7 @@ export default async function RushChart({ playerId, season }: { playerId: string
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Carries by gap">
-        <line x1={0} x2={W} y1={150} y2={150} stroke="#4a5a50" strokeWidth={2} />
+        <line x1={0} x2={W} y1={150} y2={150} stroke="#3d5480" strokeWidth={2} />
         
         {ORDER.map((g, i) => {
           const d = by[g], l = lg[g], share = (d?.carries ?? 0) / total, h = (share / maxShare) * 110;
@@ -23,7 +23,7 @@ export default async function RushChart({ playerId, season }: { playerId: string
           return (
             <g key={g}>
               <rect x={i * colW + 14} y={150 - h} width={colW - 28} height={h} rx={3}
-                fill={d ? (better ? "var(--color-accent)" : "var(--color-warn)") : "transparent"} opacity={0.8} />
+                fill={d ? (better ? "var(--color-good)" : "var(--color-bad)") : "transparent"} opacity={0.8} />
               <text x={i * colW + colW / 2} y={150 - h - 6} fontSize={12} textAnchor="middle" fill="var(--color-ink)" className="num">{d ? `${(share * 100).toFixed(0)}%` : ""}</text>
               <text x={i * colW + colW / 2} y={170} fontSize={11} textAnchor="middle" fill="var(--color-ink-2)">{LABEL[g]}</text>
               <text x={i * colW + colW / 2} y={188} fontSize={11} textAnchor="middle" fill="var(--color-ink)">{d ? `${d.ypc.toFixed(1)} ypc` : "—"}</text>

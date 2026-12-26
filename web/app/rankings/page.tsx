@@ -19,7 +19,7 @@ async function Rankings({ sp }: { sp: PageProps<"/rankings">["searchParams"] }) 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-4xl font-bold uppercase">{position} rankings · {s}</h1>
+        <h1 className="font-display text-4xl font-bold uppercase">{position} ratings · {s}</h1>
         <div className="flex gap-4 items-center">
           <div className="flex gap-1">
             {POS.map((p) => (
@@ -33,7 +33,7 @@ async function Rankings({ sp }: { sp: PageProps<"/rankings">["searchParams"] }) 
       <Panel>
         <p className="text-sm text-ink-2 mb-3 max-w-3xl">
           <Term k="rating">Rating</Term> is a percentile among qualified {position}s ({r.data.model.qualify_plays}+ plays). Columns are component percentiles.
-          Use <b>Build your own</b> to change the weights and re-rank. The default weights were learned from what predicts next season.
+          Use <b>Build your own</b> to change the weights and re-rank. The default weights were learned from what predicts next season. For box-score stats and every other position, see <a href="/stats" className="text-accent">Stats</a>.
         </p>
         <RankingsTable players={r.data.players} model={r.data.model} season={s} />
         <Source meta={r.meta} extra={`Model ${r.data.model.model_version}.`} />

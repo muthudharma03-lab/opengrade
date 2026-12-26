@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .glossary import GLOSSARY
+from .stats_catalog import ALL_TIERS, CATALOG, DEFAULT_SORT, GROUP_LABEL, NOT_PUBLIC, QUALIFY
 
 DB = Path(__file__).resolve().parents[1] / "data" / "warehouse.duckdb"
 app = FastAPI(title="OpenGrade API", version="0.1.0")
@@ -141,6 +142,39 @@ def rankings(position: str = "QB", season: int | None = None, qualified: bool = 
     return wrap({"players": data, "model": m})
 
 
+STATS_FROM = """player_stats_d s LEFT JOIN ol_unit u ON u.team = s.team AND u.season = s.season"""
+
+
+def _keys(group: str) -> list[str]:
+    seen = []
+    for tier in ALL_TIERS:
+        for st in CATALOG[group][tier]:
+            if st["key"] not in seen:
+                seen.append(st["key"])
+    return seen
+
+
+def _group_rows(group: str, season: int) -> list[dict]:
+    cols = ", ".join(f"{k}" for k in _keys(group))
+    return rows(f"""SELECT s.player_id, s.name, s.team, s.games, {cols} FROM {STATS_FROM}
+                    WHERE s.pos_group = ? AND s.season = ? AND {QUALIFY[group]}""", [group, season])
+
+
+def _percentiles(group: str, pool: list[dict], target: dict) -> dict:
+    """Share of qualified players at the group this season that the target beats (direction-aware)."""
+    out = {}
+    hib = {st["key"]: st["hib"] for t in ALL_TIERS for st in CATALOG[group][t]}
+    for k in _keys(group):
+        v = target.get(k)
+        vals = [r[k] for r in pool if r.get(k) is not None]
+        if v is None or len(vals) < 10 or k == "games":
+            continue
+        below = sum(x < v for x in vals) + 0.5 * sum(x == v for x in vals)
+        pctl = 100 * below / len(vals)
+        out[k] = round(pctl if hib[k] else 100 - pctl)
+    return out
+
+
 @app.get("/api/players/{player_id}")
 def player(player_id: str):
     bio = rows("""SELECT gsis_id AS player_id, display_name AS name, position, latest_team, college_name,
@@ -150,7 +184,36 @@ def player(player_id: str):
         raise HTTPException(404, "player not found")
     seasons = rows("SELECT * FROM ratings WHERE player_id=? ORDER BY season", [player_id])
     pos = bio[0]["position"]
-    return wrap({"bio": bio[0], "seasons": seasons, "model": _meta_for(pos)})
+    groups = rows("""SELECT pos_group FROM player_stats WHERE player_id=? GROUP BY 1
+                     ORDER BY MAX(season) DESC LIMIT 1""", [player_id])
+    group = groups[0]["pos_group"] if groups else None
+    stats = None
+    if group in CATALOG:
+        cols = ", ".join(_keys(group))
+        st_rows = rows(f"""SELECT s.season, s.team, s.games, {cols} FROM {STATS_FROM}
+                           WHERE s.player_id = ? ORDER BY s.season""", [player_id])
+        for r in st_rows:
+            pool = _group_rows(group, r["season"])
+            r["pct"] = _percentiles(group, pool, r)
+            r["pool"] = len(pool)
+        stats = {"group": group, "group_label": GROUP_LABEL[group], "tiers": CATALOG[group],
+                 "seasons": st_rows, "qualify": QUALIFY[group], "not_public": NOT_PUBLIC.get(group)}
+    return wrap({"bio": bio[0], "pos_group": group, "seasons": seasons, "model": _meta_for(pos), "stats": stats})
+
+
+@app.get("/api/stats")
+def stat_leaders(group: str = "QB", season: int | None = None, tier: str = "beginner"):
+    group = group.upper()
+    if group not in CATALOG or tier not in ALL_TIERS:
+        raise HTTPException(400, "unknown group or tier")
+    season = season or meta()["current_season"]
+    data = _group_rows(group, season)
+    sort = DEFAULT_SORT[group]
+    data.sort(key=lambda r: (r.get(sort) is None, -(r.get(sort) or 0)))
+    return wrap({"group": group, "group_label": GROUP_LABEL[group], "season": season, "tier": tier,
+                 "columns": CATALOG[group][tier], "tiers": CATALOG[group], "sort": sort, "players": data, "qualify": QUALIFY[group],
+                 "not_public": NOT_PUBLIC.get(group),
+                 "groups": [{"key": k, "label": v} for k, v in GROUP_LABEL.items()]})
 
 
 def _splits(data: list[dict], depth_key="air_yards"):
@@ -212,8 +275,12 @@ def rushmap(player_id: str, season: int | None = None):
 
 @app.get("/api/search")
 def search(q: str = Query(min_length=2)):
-    players = rows("""SELECT DISTINCT r.player_id, r.name, r.position, LAST(r.team ORDER BY r.season) AS team
-                      FROM ratings r WHERE r.name ILIKE ? GROUP BY ALL ORDER BY MAX(r.plays) DESC LIMIT 10""",
+    players = rows("""SELECT player_id, ANY_VALUE(name) AS name, ARG_MAX(position, season) AS position,
+                             ARG_MAX(team, season) AS team, MAX(season) AS last_season
+                      FROM player_stats WHERE name ILIKE ? AND pos_group <> 'OTHER'
+                      GROUP BY player_id
+                      ORDER BY MAX(season) DESC, SUM(COALESCE(att,0) + COALESCE(car,0) + COALESCE(tgt,0)
+                               + COALESCE(solo,0) + COALESCE(ast,0) + COALESCE(penalties,0)) DESC LIMIT 10""",
                    [f"%{q}%"])
     return wrap({"players": players})
 

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { Model, RatingRow } from "@/lib/api";
 
 const tone = (p: number) =>
-  p >= 75 ? "var(--color-accent)" : p >= 40 ? "var(--color-ink)" : p >= 20 ? "var(--color-warn)" : "var(--color-bad)";
+  p >= 75 ? "var(--color-good)" : p >= 40 ? "var(--color-ink)" : p >= 20 ? "var(--color-warn)" : "var(--color-bad)";
 
 function corr(a: number[], b: number[]) {
   const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n;
@@ -66,7 +66,7 @@ export default function RankingsTable({ players, model, season }: { players: Rat
             <tbody>{keys.map((a) => (
               <tr key={a}><td className="pr-2 text-ink-3">{a}</td>{keys.map((b) => {
                 const r = corr(players.map((p) => p[`c_${a}`] as number), players.map((p) => p[`c_${b}`] as number));
-                return <td key={b} className="px-2 py-1 text-center" style={{ background: `color-mix(in srgb, var(--color-accent) ${Math.abs(r) * 45}%, transparent)` }}>{r.toFixed(2)}</td>;
+                return <td key={b} className="px-2 py-1 text-center" style={{ background: `color-mix(in srgb, var(--color-good) ${Math.abs(r) * 45}%, transparent)` }}>{r.toFixed(2)}</td>;
               })}</tr>
             ))}</tbody>
           </table>

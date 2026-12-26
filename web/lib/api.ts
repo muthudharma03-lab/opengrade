@@ -41,3 +41,15 @@ export type Model = {
 };
 
 export type GlossaryItem = { key: string; name: string; short: string; long: string; good: string; source: string };
+
+export type StatDef = { key: string; label: string; fmt: string; hib: boolean; glossary: string | null };
+export type Tier = "beginner" | "intermediate" | "advanced";
+export type StatRow = { season?: number; player_id?: string; name?: string; team: string; games: number; pct?: Record<string, number>; pool?: number; [k: string]: unknown };
+export type PlayerStats = {
+  group: string; group_label: string; tiers: Record<Tier, StatDef[]>; seasons: StatRow[];
+  qualify: string; not_public: string | null;
+};
+export type Leaders = {
+  group: string; group_label: string; season: number; tier: Tier; columns: StatDef[]; players: StatRow[];
+  qualify: string; not_public: string | null; groups: { key: string; label: string }[]; tiers: Record<Tier, StatDef[]>; sort: string;
+};

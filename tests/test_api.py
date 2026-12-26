@@ -21,3 +21,24 @@ def test_endpoints():
 
 def test_unknown_player_404():
     assert c.get("/api/players/nope").status_code == 404
+
+
+def test_stat_tiers_every_group():
+    from api.glossary import GLOSSARY
+    from api.stats_catalog import CATALOG
+    keys = {g["key"] for g in GLOSSARY}
+    for group, tiers in CATALOG.items():
+        for tier in ("beginner", "intermediate", "advanced"):
+            d = c.get(f"/api/stats?group={group}&season=2025&tier={tier}").json()["data"]
+            assert d["players"], (group, tier)
+            for col in d["columns"]:
+                assert col["key"] in d["players"][0], (group, tier, col["key"])
+                assert col["glossary"] is None or col["glossary"] in keys, col["glossary"]
+
+
+def test_defender_page_has_stats_and_search():
+    hit = c.get("/api/search?q=myles garrett").json()["data"]["players"][0]
+    d = c.get(f"/api/players/{hit['player_id']}").json()["data"]
+    assert d["pos_group"] == "EDGE" and d["stats"]["not_public"]
+    s25 = next(s for s in d["stats"]["seasons"] if s["season"] == 2025)
+    assert s25["sacks"] == 23 and 0 <= s25["pct"]["sacks"] <= 100
