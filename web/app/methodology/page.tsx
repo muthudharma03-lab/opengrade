@@ -12,7 +12,7 @@ export default async function Methodology() {
   const s = await api<{ sources: Src[] }>("/api/meta");
   const pos = ["QB", "WR", "TE", "RB"].map((p) => m.data[p]).filter(Boolean);
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-6xl">
       <h1 className="font-display text-4xl font-bold uppercase">Methodology</h1>
       <p className="text-ink-2">OpenGrade ratings are <b>statistical</b>, built only from public play-by-play data. They are not film grades, and we don&apos;t claim they measure everything a scout sees. Every formula and weight is on this page.</p>
 
@@ -84,7 +84,7 @@ export default async function Methodology() {
       </Panel>
 
       <Panel title="Data sources and licenses">
-        <SortTable cols={[
+        <div className="overflow-x-auto"><SortTable cols={[
           { key: "source", label: "Dataset", l: true, desc: false },
           { key: "seasons", label: "Seasons", l: true, desc: false },
           { key: "license", label: "License", l: true, desc: false },
@@ -94,7 +94,7 @@ export default async function Methodology() {
           id: x.source,
           sort: { source: x.source, seasons: x.first_season ?? 0, license: x.license, credit: x.attribution, pulled: x.ingested_at },
           cells: { source: x.source, seasons: x.first_season ? `${x.first_season}–${x.last_season}` : "all", license: x.license, credit: x.attribution, pulled: x.ingested_at.slice(0, 10) },
-        }))} />
+        }))} /></div>
         <p className="text-xs text-ink-3 mt-2">FTN charting data is CC-BY-SA 4.0. Any dataset we publish that is derived from it carries the same license. See the <Link href="/glossary" className="text-accent">Glossary</Link> for every stat definition.</p>
       </Panel>
     </div>
