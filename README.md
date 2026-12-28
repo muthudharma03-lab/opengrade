@@ -22,6 +22,11 @@ Open http://localhost:3000. The web app forwards `/api/*` to the API (set
 `API_URL` if the API isn't on port 8000). `./refresh.sh` does the whole nightly
 refresh; run it from cron or a GitHub Actions schedule.
 
+## Put it online
+
+See [DEPLOY.md](DEPLOY.md). Free hosting on Vercel (website) and Render (API), with a nightly
+GitHub Action that refreshes the data, and automatic redeploys when you push to `main`.
+
 ## Layout
 
 | Folder | What it does |
