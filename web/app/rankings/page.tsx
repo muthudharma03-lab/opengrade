@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { api, Model, RatingRow } from "@/lib/api";
+import { api, GlossaryItem, Model, RatingRow } from "@/lib/api";
 import { Panel, SeasonPicker, Source, Term } from "@/components/ui";
 import RankingsTable from "@/components/RankingsTable";
 
@@ -14,7 +14,11 @@ async function Rankings({ sp }: { sp: PageProps<"/rankings">["searchParams"] }) 
   const q = await sp;
   const position = POS.includes(String(q.position)) ? String(q.position) : "QB";
   const season = Number(q.season) || undefined;
-  const r = await api<{ players: RatingRow[]; model: Model }>(`/api/rankings?position=${position}${season ? `&season=${season}` : ""}`);
+  const [r, g] = await Promise.all([
+    api<{ players: RatingRow[]; model: Model }>(`/api/rankings?position=${position}${season ? `&season=${season}` : ""}`),
+    api<GlossaryItem[]>("/api/glossary"),
+  ]);
+  const glossary = Object.fromEntries(g.data.map((x) => [x.key, x]));
   const s = season ?? r.meta.current_season;
   return (
     <div className="space-y-4">
@@ -32,10 +36,10 @@ async function Rankings({ sp }: { sp: PageProps<"/rankings">["searchParams"] }) 
       </div>
       <Panel>
         <p className="text-sm text-ink-2 mb-3 max-w-3xl">
-          <Term k="rating">Rating</Term> is a percentile among qualified {position}s ({r.data.model.qualify_plays}+ plays). Columns are component percentiles.
-          Use <b>Build your own</b> to change the weights and re-rank. The default weights were learned from what predicts next season. For box-score stats and every other position, see <a href="/stats" className="text-accent">Stats</a>.
+          <Term k="rating">Rating</Term> is a percentile among qualified {position}s ({r.data.model.qualify_plays}+ plays). It blends all three levels of stats:
+          Beginner (box score), Intermediate (rates) and Advanced (opponent-adjusted efficiency). Use <b>Build your own</b> to set your own weight for each level, or open a level to weight its stats one by one. Click any column to sort. For box-score stats and every other position, see <a href="/stats" className="text-accent">Stats</a>.
         </p>
-        <RankingsTable players={r.data.players} model={r.data.model} season={s} />
+        <RankingsTable players={r.data.players} model={r.data.model} season={s} glossary={glossary} />
         <Source meta={r.meta} extra={`Model ${r.data.model.model_version}.`} />
       </Panel>
     </div>

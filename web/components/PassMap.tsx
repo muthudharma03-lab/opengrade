@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { SortTh, useSort } from "./SortTable";
 
 type Play = { week: number; opp: string; air_yards: number; yac: number | null; lane: string; x_approx: number;
   result: "COMP" | "INC" | "TD" | "INT"; epa: number; cpoe: number | null; down: number; ydstogo: number };
@@ -89,18 +90,32 @@ export default function PassMap({ playerId, season, role }: { playerId: string; 
             {(["by_depth", "by_lane"] as const).map((k) => (
               <div key={k}>
                 <h3 className="label mb-1">{k === "by_depth" ? "By depth (air yards)" : "By side of field"}</h3>
-                <table className="data">
-                  <thead><tr><th className="l">{k === "by_depth" ? "Depth" : "Side"}</th><th>Att</th><th>Comp</th><th>TD</th><th>INT</th><th>EPA</th><th>Y/A</th></tr></thead>
-                  <tbody>{data.splits[k].map((s) => (
-                    <tr key={s.bucket}><td className="l capitalize">{s.bucket}</td><td className="num">{s.att}</td><td className="num">{pct(s.comp_pct)}</td>
-                      <td className="num">{s.td ?? 0}</td><td className="num">{s.int ?? 0}</td><td className="num">{s.epa?.toFixed(2) ?? "—"}</td><td className="num">{s.yds_att?.toFixed(1) ?? "—"}</td></tr>
-                  ))}</tbody>
-                </table>
+                <SplitTable rows={data.splits[k]} first={k === "by_depth" ? "Depth" : "Side"} />
               </div>
             ))}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+const pctFmt = (v?: number) => (v == null ? "—" : `${(v * 100).toFixed(0)}%`);
+/** Depth/side splits; any column sorts on click. Depth keeps its natural short-to-deep order until you sort. */
+function SplitTable({ rows, first }: { rows: Split[]; first: string }) {
+  const order = new Map(rows.map((r, i) => [r.bucket, i]));
+  const s = useSort(rows, (r, k) => (k === "bucket" ? order.get(r.bucket) ?? 0 : (r[k as keyof Split] as number)));
+  return (
+    <table className="data">
+      <thead><tr>
+        <SortTh k="bucket" s={s} l desc={false}>{first}</SortTh>
+        <SortTh k="att" s={s}>Att</SortTh><SortTh k="comp_pct" s={s}>Comp</SortTh><SortTh k="td" s={s}>TD</SortTh>
+        <SortTh k="int" s={s}>INT</SortTh><SortTh k="epa" s={s}>EPA</SortTh><SortTh k="yds_att" s={s}>Y/A</SortTh>
+      </tr></thead>
+      <tbody>{s.sorted.map((r) => (
+        <tr key={r.bucket}><td className="l capitalize">{r.bucket}</td><td className="num">{r.att}</td><td className="num">{pctFmt(r.comp_pct)}</td>
+          <td className="num">{r.td ?? 0}</td><td className="num">{r.int ?? 0}</td><td className="num">{r.epa?.toFixed(2) ?? "—"}</td><td className="num">{r.yds_att?.toFixed(1) ?? "—"}</td></tr>
+      ))}</tbody>
+    </table>
   );
 }

@@ -8,6 +8,7 @@ import { RatingHistory } from "@/components/charts";
 import PassMap from "@/components/PassMap";
 import RushChart from "@/components/RushChart";
 import StatTiers from "@/components/StatTiers";
+import { SortTable } from "@/components/SortTable";
 
 type Bio = { player_id: string; name: string; position: string; latest_team: string; college_name: string; height: number; weight: number; draft_year: number; draft_round: number; draft_pick: number; rookie_season: number };
 
@@ -72,22 +73,43 @@ async function PlayerView({ p, sp }: { p: PageProps<"/players/[id]">["params"]; 
               <p className="text-xs text-ink-3 mt-3">A rating of {f.rating(cur.rating)} means this season ranked ahead of about {f.rating(cur.rating)}% of qualified {bio.position}s. A wide range means we&apos;re less sure, usually because of a small sample.</p>
             </Panel>
             <Panel title="How the rating was calculated" className="lg:col-span-2">
-              <table className="data">
-                <thead><tr><th className="l">Component</th><th>Weight</th><th>Percentile</th><th>Raw value</th><th>Plays</th></tr></thead>
-                <tbody>{keys.map((k) => {
-                  const pctl = cur[`c_${k}`] as number;
-                  return (
-                    <tr key={k}>
-                      <td className="l">{model.labels[k]}</td>
-                      <td className="num">{(model.weights[k] * 100).toFixed(0)}%</td>
-                      <td className="num font-semibold" style={{ color: tone(pctl) }}>{Math.round(pctl)}</td>
-                      <td className="num">{Number(cur[`raw_${k}`] ?? NaN).toFixed(3)}</td>
-                      <td className="num text-ink-3">{f.int(cur[`n_${k}`] as number)}</td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table>
-              <p className="text-xs text-ink-3 mt-2">Weights were learned from which components best predict next-season results (fit on 2016–2021, tested on 2022+). A 0% weight means that component didn&apos;t add predictive value beyond the others. <Link href="/methodology" className="text-accent">Full method →</Link></p>
+              <div className="label mb-1">Three levels of stats</div>
+              <SortTable initial={{ key: "weight", desc: true }} cols={[
+                { key: "level", label: "Level", l: true, desc: false },
+                { key: "weight", label: "Weight" },
+                { key: "pct", label: "Percentile" },
+                { key: "what", label: "What's in it", l: true, desc: false },
+              ]} rows={(["beginner", "intermediate", "advanced"] as const).map((t) => ({
+                id: t,
+                sort: { level: t, weight: model.tier_weights?.[t] ?? null, pct: cur[`c_${t}`] as number, what: t },
+                cells: {
+                  level: <span className="capitalize font-medium">{t}</span>,
+                  weight: `${((model.tier_weights?.[t] ?? 0) * 100).toFixed(0)}%`,
+                  pct: <b style={{ color: tone(cur[`c_${t}`] as number) }}>{Math.round(cur[`c_${t}`] as number)}</b>,
+                  what: <span className="text-ink-3 text-xs">{t === "advanced" ? "Opponent-adjusted efficiency (parts below)" : (model.tier_stats?.[t] ?? []).map((d) => d.label).join(", ")}</span>,
+                },
+              }))} />
+              <div className="label mt-4 mb-1">Inside the Advanced level</div>
+              <SortTable initial={{ key: "weight", desc: true }} cols={[
+                { key: "comp", label: "Component", l: true, desc: false },
+                { key: "weight", label: "Weight" },
+                { key: "pct", label: "Percentile" },
+                { key: "raw", label: "Raw value" },
+                { key: "plays", label: "Plays" },
+              ]} rows={keys.map((k) => {
+                const pctl = cur[`c_${k}`] as number;
+                return {
+                  id: k,
+                  sort: { comp: model.labels[k], weight: model.weights[k], pct: pctl, raw: Number(cur[`raw_${k}`]), plays: cur[`n_${k}`] as number },
+                  cells: {
+                    comp: model.labels[k], weight: `${(model.weights[k] * 100).toFixed(0)}%`,
+                    pct: <b style={{ color: tone(pctl) }}>{Math.round(pctl)}</b>,
+                    raw: Number(cur[`raw_${k}`] ?? NaN).toFixed(3),
+                    plays: <span className="text-ink-3">{f.int(cur[`n_${k}`] as number)}</span>,
+                  },
+                };
+              })} />
+              <p className="text-xs text-ink-3 mt-2">The rating blends all three levels. Each level gets at least {Math.round((model.tier_floor ?? 0.2) * 100)}%, and the rest of the weight was learned from what best predicts next season (fit on 2016–2021, tested on 2022+). Inside the Advanced level, a 0% weight means that part didn&apos;t add predictive value beyond the others. <Link href="/methodology" className="text-accent">Full method →</Link></p>
             </Panel>
           </div>
 

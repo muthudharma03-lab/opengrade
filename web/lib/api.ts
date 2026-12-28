@@ -38,6 +38,9 @@ export type Model = {
   position: string; model_version: string; weights: Record<string, number>; labels: Record<string, string>;
   n_pairs: number; rating_predicts_next_eff: number; raw_predicts_next_eff: number;
   rating_year_to_year: number; raw_year_to_year: number; qualify_plays: number;
+  tier_weights?: Record<"beginner" | "intermediate" | "advanced", number>; tier_floor?: number;
+  tier_stats?: Record<"beginner" | "intermediate", StatDef[]>;
+  rating_predicts_next_all?: number; advanced_only_predicts_next_all?: number; beginner_only_predicts_next_all?: number;
 };
 
 export type GlossaryItem = { key: string; name: string; short: string; long: string; good: string; source: string };

@@ -160,6 +160,9 @@ def rankings(position: str = "QB", season: int | None = None, qualified: bool = 
     pos = position.upper()
     m = _meta_for(pos)
     comp_cols = ", ".join(f"c_{k}, raw_{k}, n_{k}" for k in m.get("weights", {}))
+    comp_cols += ", c_beginner, c_intermediate, c_advanced"
+    for defs in m.get("tier_stats", {}).values():
+        comp_cols += "".join(f", p_{d['key']}, v_{d['key']}" for d in defs)
     data = rows(f"""SELECT player_id, name, team, position, plays, raw_primary, rating, rating_lo, rating_hi,
                            rank, qualified, {comp_cols}
                     FROM ratings WHERE position=? AND season=? {"AND qualified" if qualified else ""}

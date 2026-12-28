@@ -1,5 +1,6 @@
 import { api, GlossaryItem, Meta } from "@/lib/api";
 import { tone } from "@/lib/format";
+import { HoverTip } from "./HoverTip";
 
 export function Panel({ title, right, children, className = "" }:
   { title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
@@ -35,15 +36,7 @@ async function glossaryMap() {
 export async function Term({ k, children }: { k: string; children?: React.ReactNode }) {
   const g = (await glossaryMap())[k];
   if (!g) return <>{children}</>;
-  return (
-    <span className="relative group cursor-help border-b border-dotted border-ink-3" tabIndex={0}>
-      {children ?? g.name}
-      <span role="tooltip"
-        className="pointer-events-none absolute left-0 top-full z-40 mt-1 hidden w-64 rounded border border-line bg-bg p-2 text-left text-xs font-normal normal-case tracking-normal text-ink-2 shadow-xl group-hover:block group-focus:block">
-        <b className="text-ink">{g.name}.</b> {g.short}
-      </span>
-    </span>
-  );
+  return <HoverTip name={g.name} short={g.short} good={g.good}>{children ?? g.name}</HoverTip>;
 }
 
 /** Rating with its 80% interval drawn as a band behind the point. */

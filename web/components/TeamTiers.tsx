@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { GlossaryItem, Team, TeamStatDef, TeamTiers, Tier } from "@/lib/api";
 import { fmtTeam, ordinal, rankPct, tone } from "@/lib/format";
 import { Tip, TierTabs } from "./Tip";
+import { SortTh, useSort } from "./SortTable";
 
 const record = (t: Team) => `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;
 
@@ -11,6 +12,7 @@ const record = (t: Team) => `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : 
 export function TeamStatTiers({ t, tiers, blurb, glossary }:
   { t: Team; tiers: TeamTiers; blurb: Record<string, string>; glossary: Record<string, GlossaryItem> }) {
   const [tier, setTier] = useState<Tier>("beginner");
+  const ds = useSort(tiers[tier], (r, k) => (k === "stat" ? r.label : k === "off" ? (r.off ? t.ranks?.[r.off] : null) : (r.def ? t.ranks?.[r.def] : null)));
   const cell = (key: string | null, fmt: string) => {
     if (!key) return <td className="text-ink-3">—</td>;
     const rk = t.ranks?.[key];
@@ -26,14 +28,18 @@ export function TeamStatTiers({ t, tiers, blurb, glossary }:
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <TierTabs tier={tier} setTier={setTier} />
       </div>
-      <p className="text-xs text-ink-3 mb-2">{blurb[tier]} Rank is out of 32, colored blue (best) to red (worst).</p>
+      <p className="text-xs text-ink-3 mb-2">{blurb[tier]} Rank is out of 32, colored blue (best) to red (worst). Click a heading to sort by rank.</p>
       <table className="data">
-        <thead><tr><th className="l">Stat</th><th>Offense</th><th>Defense</th></tr></thead>
+        <thead><tr>
+          <SortTh k="stat" s={ds} l desc={false}>Stat</SortTh>
+          <SortTh k="off" s={ds} desc={false} title="Sort by offense rank">Offense</SortTh>
+          <SortTh k="def" s={ds} desc={false} title="Sort by defense rank">Defense</SortTh>
+        </tr></thead>
         <tbody>
           {tier === "beginner" && (
             <tr><td className="l">Record</td><td className="num" colSpan={2}>{record(t)} <span className="text-ink-3 text-xs">({t.games} games)</span></td></tr>
           )}
-          {tiers[tier].map((r) => (
+          {ds.sorted.map((r) => (
             <tr key={r.label}>
               <td className="l"><Tip g={r.glossary ? glossary[r.glossary] : undefined}>{r.label}</Tip></td>
               {cell(r.off, r.fmt)}{cell(r.def, r.fmt)}
@@ -50,21 +56,11 @@ export function TeamStatTiers({ t, tiers, blurb, glossary }:
 export function TeamsTable({ teams, tiers, blurb, glossary, season }:
   { teams: Team[]; tiers: TeamTiers; blurb: Record<string, string>; glossary: Record<string, GlossaryItem>; season: number }) {
   const [tier, setTier] = useState<Tier>("beginner");
-  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: "team_eff", desc: true });
   const cols = useMemo(() => tiers[tier].flatMap((r: TeamStatDef) => [
     r.off ? { key: r.off, side: "Off", r, hib: r.o_hib } : null,
     r.def ? { key: r.def, side: "Def", r, hib: r.d_hib } : null,
   ].filter(Boolean) as { key: string; side: string; r: TeamStatDef; hib: boolean | null }[]), [tiers, tier]);
-  const sorted = useMemo(() => [...teams].sort((a, b) => {
-    const va = (sort.key === "record" ? a.wins - a.losses : a[sort.key]) as number;
-    const vb = (sort.key === "record" ? b.wins - b.losses : b[sort.key]) as number;
-    if (va == null) return 1;
-    if (vb == null) return -1;
-    return sort.desc ? vb - va : va - vb;
-  }), [teams, sort]);
-  const click = (key: string, hib: boolean | null) =>
-    setSort(sort.key === key ? { key, desc: !sort.desc } : { key, desc: hib !== false });
-  const arrow = (k: string) => (sort.key === k ? (sort.desc ? " ▼" : " ▲") : "");
+  const s = useSort(teams, (t, k) => (k === "record" ? t.wins - t.losses + 0.5 * t.ties : (t[k] as number | string)), { key: "team_eff", desc: true });
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -75,19 +71,19 @@ export function TeamsTable({ teams, tiers, blurb, glossary, season }:
         <table className="data">
           <thead>
             <tr>
-              <th className="l">Team</th>
-              <th onClick={() => click("record", true)} className="cursor-pointer">Record{arrow("record")}</th>
-              <th onClick={() => click("team_eff", true)} className="cursor-pointer"><Tip g={glossary.team_eff}>Net/gm</Tip>{arrow("team_eff")}</th>
+              <SortTh k="team" s={s} l desc={false}>Team</SortTh>
+              <SortTh k="record" s={s}>Record</SortTh>
+              <SortTh k="team_eff" s={s}><Tip g={glossary.team_eff}>Net/gm</Tip></SortTh>
               {cols.map((c) => (
-                <th key={c.key} onClick={() => click(c.key, c.hib)} className={`cursor-pointer select-none ${sort.key === c.key ? "!text-accent" : ""}`}
+                <SortTh key={c.key} k={c.key} s={s} desc={c.hib !== false}
                   title={c.side === "Def" ? "Defense: allowed (or forced, for turnovers, sacks and opponent penalties)" : "Offense"}>
                   <span className="block text-[10px] text-ink-3">{c.side}</span>
-                  <Tip g={c.r.glossary ? glossary[c.r.glossary] : undefined}>{c.r.label}</Tip>{arrow(c.key)}
-                </th>
+                  <Tip g={c.r.glossary ? glossary[c.r.glossary] : undefined}>{c.r.label}</Tip>
+                </SortTh>
               ))}
             </tr>
           </thead>
-          <tbody>{sorted.map((t) => (
+          <tbody>{s.sorted.map((t) => (
             <tr key={t.team}>
               <td className="l"><Link href={`/teams/${t.team}?season=${season}`} className="font-semibold hover:text-accent">{t.team}</Link></td>
               <td className="num">{record(t)}</td>

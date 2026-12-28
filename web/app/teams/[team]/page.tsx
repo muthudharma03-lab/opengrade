@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { api, GlossaryItem, Team, TeamTiers } from "@/lib/api";
 import { TeamStatTiers } from "@/components/TeamTiers";
+import { SortTable } from "@/components/SortTable";
 import { f, ordinal } from "@/lib/format";
 import { Panel, RatingBar, SeasonPicker, Source, Stat, Term } from "@/components/ui";
 import { WeeklyLine } from "@/components/charts";
@@ -56,17 +57,24 @@ async function TeamView({ p, sp }: { p: PageProps<"/teams/[team]">["params"]; sp
 
       <Panel title="Rated players">
         {r.data.roster.length === 0 ? <p className="text-ink-3 text-sm">No qualified players yet.</p> : (
-          <table className="data">
-            <thead><tr><th className="l">Player</th><th className="l">Pos</th><th><Term k="rating">Rating</Term></th><th className="l">80% range</th><th>Pos. rank</th><th>Plays</th></tr></thead>
-            <tbody>{r.data.roster.map((p) => (
-              <tr key={p.player_id}>
-                <td className="l"><Link href={`/players/${p.player_id}?season=${t.season}`} className="hover:text-accent">{p.name}</Link></td>
-                <td className="l text-ink-3">{p.position}</td><td className="num font-semibold">{f.rating(p.rating)}</td>
-                <td className="l"><RatingBar value={p.rating} lo={p.rating_lo} hi={p.rating_hi} /></td>
-                <td className="num">{p.rank}</td><td className="num">{f.int(p.plays)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+          <SortTable initial={{ key: "rating", desc: true }} cols={[
+            { key: "player", label: "Player", l: true, desc: false },
+            { key: "pos", label: "Pos", l: true, desc: false },
+            { key: "rating", label: <Term k="rating">Rating</Term> },
+            { key: "range", label: "80% range", l: true, title: "Sorts by range width (narrow first)", desc: false },
+            { key: "rank", label: "Pos. rank", desc: false },
+            { key: "plays", label: "Plays" },
+          ]} rows={r.data.roster.map((p) => ({
+            id: p.player_id,
+            sort: { player: p.name, pos: p.position, rating: p.rating, range: p.rating_hi - p.rating_lo, rank: p.rank, plays: p.plays },
+            cells: {
+              player: <Link href={`/players/${p.player_id}?season=${t.season}`} className="hover:text-accent">{p.name}</Link>,
+              pos: <span className="text-ink-3">{p.position}</span>,
+              rating: <b>{f.rating(p.rating)}</b>,
+              range: <RatingBar value={p.rating} lo={p.rating_lo} hi={p.rating_hi} />,
+              rank: p.rank, plays: f.int(p.plays),
+            },
+          }))} />
         )}
       </Panel>
     </div>

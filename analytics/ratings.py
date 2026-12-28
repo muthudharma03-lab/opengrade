@@ -15,6 +15,17 @@ Method (documented on the Methodology page):
    talent distribution, so 50 = the average qualified player that season.
 6. Honest validation: weights are fit on 2016-2021 seasons only and
    tested on 2022 onward, so the reported accuracy is out-of-sample.
+
+Version 2 blends three levels of stats (the same Beginner / Intermediate /
+Advanced lists the Stats page uses):
+  * Beginner: box-score stats (yards, TDs, receptions ...), as z-scores vs
+    that season's qualified players at the position, averaged.
+  * Intermediate: rate stats (completion %, yards per carry ...), same way.
+  * Advanced: the opponent-adjusted, shrunk efficiency model above.
+Each level is standardized within the season. The 80% range comes from
+sample-size noise in the two per-play levels. Every level gets at least 20%
+of the weight; the other 40% is learned from what best predicts the player's
+next season on all three levels (2016-2021 training only).
 """
 from __future__ import annotations
 
@@ -23,7 +34,14 @@ import pandas as pd
 from scipy.optimize import nnls
 from scipy.stats import norm
 
-MODEL_VERSION = "ratings-v1.0"
+from api.stats_catalog import CATALOG
+
+TIERS = ("beginner", "intermediate", "advanced")
+TIER_FLOOR = 0.2
+# Not used in the blend: playing time, and style stats where higher isn't better or worse.
+NOT_RATED = {"games", "adot", "rec_adot", "run_tackle_share"}
+
+MODEL_VERSION = "ratings-v2.0"
 TRAIN_LAST = 2021   # weights learned on 2016-2021 -> next season; tested on 2022+
 
 # position -> list of (component, label, sql for per-play rows -> player_id, season, value)
@@ -200,14 +218,77 @@ def position_ratings(con, pos: str) -> tuple[pd.DataFrame, dict]:
     w = fit_weights(train, keys)
     weights = dict(zip(keys, w.round(4)))
 
-    score = Z[keys].values @ w
-    score_sd = np.sqrt((ZSD[keys].values ** 2) @ (w ** 2))
-    # 0-100 scale: percentile among that season's qualified players at the
-    # position. The interval maps score +/- 1.28 posterior sd (80%) the same way.
+    adv_score = Z[keys].values @ w
+    adv_sd = np.sqrt((ZSD[keys].values ** 2) @ (w ** 2))
     qual = base.plays.values >= QUALIFY[pos]
     out = base.reset_index()
     out["position"] = pos
     seasons = out.season.values
+
+    def season_z(v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Standardize within each season against that season's qualified players."""
+        z, sd = np.full(len(v), np.nan), np.full(len(v), np.nan)
+        for yr in np.unique(seasons):
+            m = seasons == yr
+            ref = v[m & qual] if (m & qual).sum() >= 5 else v[m]
+            ref = ref[~np.isnan(ref)]
+            mu_, s_ = (ref.mean(), ref.std()) if len(ref) > 1 else (0.0, 1.0)
+            z[m], sd[m] = (v[m] - mu_) / (s_ or 1.0), s_ or 1.0
+        return z, sd
+
+    def season_pct(v: np.ndarray) -> np.ndarray:
+        out_ = np.full(len(v), np.nan)
+        for yr in np.unique(seasons):
+            m = seasons == yr
+            ref = v[m & qual] if (m & qual).sum() >= 5 else v[m]
+            ref = np.sort(ref[~np.isnan(ref)])
+            ok = m & ~np.isnan(v)
+            if len(ref):
+                out_[ok] = 100 * np.searchsorted(ref, v[ok], side="right") / len(ref)
+        return out_
+
+    # Beginner and intermediate levels from the season stat table.
+    st = con.execute("SELECT * FROM player_stats_d").df().set_index(["player_id", "season"])
+    st = st[~st.index.duplicated()].reindex(base.index)
+    tier_z, tier_stats = {}, {}
+    for tier in ("beginner", "intermediate"):
+        defs = [d for d in CATALOG[pos][tier] if d["key"] not in NOT_RATED and d["key"] in st.columns]
+        tier_stats[tier] = defs
+        zs = []
+        for d in defs:
+            v = pd.to_numeric(st[d["key"]], errors="coerce").values.astype(float)
+            z, _ = season_z(v)
+            zs.append(np.clip(z if d["hib"] else -z, -3, 3))
+            out[f"p_{d['key']}"] = season_pct(v) if d["hib"] else 100 - season_pct(v)
+            out[f"v_{d['key']}"] = v
+        with np.errstate(all="ignore"):
+            tz = np.nanmean(np.vstack(zs), axis=0)
+        tier_z[tier] = np.nan_to_num(tz, nan=0.0)
+    z_adv, adv_scale = season_z(adv_score)
+    tier_z["advanced"] = z_adv
+    for t in TIERS:                                  # put the three levels on the same scale
+        tier_z[t], _ = season_z(tier_z[t])
+
+    # Tier weights: features this season -> all three levels next season (training seasons only).
+    T = pd.DataFrame({t: tier_z[t] for t in TIERS})
+    T["player_id"], T["season"], T["plays"] = out.player_id, out.season, out.plays
+    T["target"] = T[list(TIERS)].mean(axis=1)
+    nx = T[["player_id", "season", "target", "plays"]].assign(season=lambda d: d.season - 1)
+    tr = T.merge(nx, on=["player_id", "season"], suffixes=("", "_next"))
+    tr = tr[(tr.plays >= QUALIFY[pos]) & (tr.plays_next >= QUALIFY[pos]) & (tr.season <= TRAIN_LAST)]
+    tw = _fit(tr[list(TIERS)].values, tr.target_next.values - tr.target_next.mean(), 30.0, np.ones(3) / 3 * 0.5)
+    tw = tw / tw.sum() if tw.sum() > 0 else np.ones(3) / 3
+    tw = TIER_FLOOR + (1 - 3 * TIER_FLOOR) * tw
+    tier_weights = dict(zip(TIERS, tw.round(4)))
+
+    score = sum(tw[i] * tier_z[t] for i, t in enumerate(TIERS))
+    # Uncertainty: the per-play levels (intermediate rates, advanced efficiency) carry sample noise,
+    # measured by the advanced model's posterior sd. Beginner season totals are counted, not estimated.
+    score_sd = (adv_sd / adv_scale) * np.sqrt(tw[1] ** 2 + tw[2] ** 2)
+    for t in TIERS:
+        out[f"c_{t}"] = season_pct(tier_z[t])
+    # 0-100 scale: percentile among that season's qualified players at the
+    # position. The interval maps score +/- 1.28 sd (80%) the same way.
     lo_s, hi_s = score - 1.2816 * score_sd, score + 1.2816 * score_sd
     r, rl, rh = (np.full(len(out), np.nan) for _ in range(3))
     for yr in np.unique(seasons):
@@ -245,17 +326,26 @@ def position_ratings(con, pos: str) -> tuple[pd.DataFrame, dict]:
     out.loc[qmask, "rank"] = out[qmask].groupby("season").rating.rank(ascending=False, method="min")
 
     # Validation: does the rating predict next season better than raw efficiency?
-    v = out.merge(out[["player_id", "season", "raw_primary", "rating", "plays"]].assign(season=lambda d: d.season - 1),
+    out["all_levels"] = T["target"].values
+    v = out.merge(out[["player_id", "season", "raw_primary", "rating", "plays", "all_levels"]].assign(season=lambda d: d.season - 1),
                   on=["player_id", "season"], suffixes=("", "_next"))
     v = v[(v.plays >= QUALIFY[pos]) & (v.plays_next >= QUALIFY[pos]) & (v.season > TRAIN_LAST)]
     meta = {
         "position": pos, "model_version": MODEL_VERSION, "weights": weights,
         "labels": {k: lab for k, lab, _ in COMPONENTS[pos]},
+        "weights_note": "weights = how the Advanced level combines its parts",
         "n_pairs": int(len(v)),
         "rating_predicts_next_eff": round(float(np.corrcoef(v.rating, v.raw_primary_next)[0, 1]), 3),
         "raw_predicts_next_eff": round(float(np.corrcoef(v.raw_primary, v.raw_primary_next)[0, 1]), 3),
         "rating_year_to_year": round(float(np.corrcoef(v.rating, v.rating_next)[0, 1]), 3),
         "raw_year_to_year": round(float(np.corrcoef(v.raw_primary, v.raw_primary_next)[0, 1]), 3),
         "qualify_plays": QUALIFY[pos],
+        "tier_weights": tier_weights,
+        "tier_floor": TIER_FLOOR,
+        "tier_stats": {t: [{"key": d["key"], "label": d["label"], "fmt": d["fmt"], "hib": d["hib"],
+                            "glossary": d["glossary"]} for d in tier_stats[t]] for t in tier_stats},
+        "rating_predicts_next_all": round(float(np.corrcoef(v.rating, v.all_levels_next)[0, 1]), 3),
+        "advanced_only_predicts_next_all": round(float(np.corrcoef(v.c_advanced, v.all_levels_next)[0, 1]), 3),
+        "beginner_only_predicts_next_all": round(float(np.corrcoef(v.c_beginner, v.all_levels_next)[0, 1]), 3),
     }
     return out, meta

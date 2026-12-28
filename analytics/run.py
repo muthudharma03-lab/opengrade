@@ -29,6 +29,8 @@ def main():
     adj = adjusted_table(con)
     con.register("adj_df", adj)
     con.execute("CREATE OR REPLACE TABLE team_adj AS SELECT * FROM adj_df")
+    for q in STATS_SQL:          # season stats feed the beginner/intermediate parts of the ratings
+        con.execute(q)
     metas, frames = [], []
     for pos in ["QB", "WR", "TE", "RB"]:
         df, meta = position_ratings(con, pos)
@@ -44,8 +46,6 @@ def main():
     con.execute("INSERT INTO model_meta VALUES ('TEAM', ?)",
                 [json.dumps({"model_version": "adjusted-v1.0", "ridge_alpha": ALPHA})])
     build_maps(con)
-    for q in STATS_SQL:
-        con.execute(q)
     con.close()
 
 

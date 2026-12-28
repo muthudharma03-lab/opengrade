@@ -3,12 +3,14 @@ import { useState } from "react";
 import type { GlossaryItem, PlayerStats, Tier } from "@/lib/api";
 import { fmtStat, ordinal, qualifyText, tone, TIERS } from "@/lib/format";
 import { Tip, TierTabs } from "./Tip";
+import { SortTh, useSort } from "./SortTable";
 
 export default function StatTiers({ stats, season, glossary }:
   { stats: PlayerStats; season: number; glossary: Record<string, GlossaryItem> }) {
   const [tier, setTier] = useState<Tier>("beginner");
   const cols = stats.tiers[tier];
   const cur = stats.seasons.find((s) => s.season === season) ?? stats.seasons[stats.seasons.length - 1];
+  const hist = useSort([...stats.seasons].reverse(), (r, k) => r[k] as number | string, { key: "season", desc: true });
   const label = (c: (typeof cols)[number]) => <Tip g={c.glossary ? glossary[c.glossary] : undefined}>{c.label}</Tip>;
 
   return (
@@ -47,8 +49,11 @@ export default function StatTiers({ stats, season, glossary }:
       {stats.seasons.length > 1 && (
         <div className="overflow-x-auto mt-5">
           <table className="data">
-            <thead><tr><th className="l">Season</th><th className="l">Team</th>{cols.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
-            <tbody>{[...stats.seasons].reverse().map((s) => (
+            <thead><tr>
+              <SortTh k="season" s={hist} l>Season</SortTh><SortTh k="team" s={hist} l desc={false}>Team</SortTh>
+              {cols.map((c) => <SortTh key={c.key} k={c.key} s={hist} desc={c.hib}>{label(c)}</SortTh>)}
+            </tr></thead>
+            <tbody>{hist.sorted.map((s) => (
               <tr key={s.season} className={s.season === cur?.season ? "bg-panel-2" : ""}>
                 <td className="l num">{s.season}</td><td className="l">{s.team}</td>
                 {cols.map((c) => <td key={c.key} className="num">{fmtStat(s[c.key], c.fmt)}</td>)}

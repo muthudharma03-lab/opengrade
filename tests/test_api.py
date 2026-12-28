@@ -58,3 +58,16 @@ def test_team_tiers():
     all_teams = c.get("/api/teams?season=2016").json()["data"]
     assert len(all_teams) == 32 and all(x["wins"] is not None for x in all_teams)
     assert sorted(x["ranks"]["o_ppg"] for x in all_teams)[0] == 1
+
+
+def test_ratings_blend_all_three_levels():
+    for pos in ("QB", "WR", "TE", "RB"):
+        d = c.get(f"/api/rankings?position={pos}&season=2024").json()["data"]
+        tw = d["model"]["tier_weights"]
+        assert set(tw) == {"beginner", "intermediate", "advanced"}
+        assert abs(sum(tw.values()) - 1) < 1e-3 and min(tw.values()) >= 0.2 - 1e-6
+        p = d["players"][0]
+        for t in tw:
+            assert 0 <= p[f"c_{t}"] <= 100
+        for defs in d["model"]["tier_stats"].values():
+            assert any(p.get(f"p_{x['key']}") is not None for x in defs)

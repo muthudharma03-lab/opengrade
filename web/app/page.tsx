@@ -3,6 +3,7 @@ import { api, RatingRow, Team } from "@/lib/api";
 import { f } from "@/lib/format";
 import { Panel, RatingBar, Source, Term } from "@/components/ui";
 import { TeamScatter } from "@/components/charts";
+import { SortTable } from "@/components/SortTable";
 
 export default async function Home() {
   const teams = await api<Team[]>("/api/teams");
@@ -19,20 +20,26 @@ export default async function Home() {
 
       <div className="grid lg:grid-cols-5 gap-6">
         <Panel title={<>Power rankings · <Term k="team_eff">Team Efficiency</Term></>} className="lg:col-span-2">
-          <table className="data">
-            <thead><tr><th>#</th><th className="l">Team</th><th><Term k="off_adj">Off</Term></th><th><Term k="def_adj">Def</Term></th><th><Term k="st">ST</Term></th><th>Net/gm</th></tr></thead>
-            <tbody>
-              {teams.data.slice(0, 12).map((t) => (
-                <tr key={t.team}>
-                  <td className="text-ink-3">{t.team_eff_rank}</td>
-                  <td className="l"><Link href={`/teams/${t.team}`} className="font-semibold hover:text-accent">{t.team}</Link></td>
-                  <td className="num">{f.signed(t.off_adj)}</td><td className="num">{f.signed(t.def_adj)}</td>
-                  <td className="num">{f.signed(t.st, 2)}</td><td className="num font-semibold">{f.signed(t.team_eff)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Link href="/teams" className="text-xs text-accent mt-2 inline-block">All 32 teams →</Link>
+          <div className="max-h-[470px] overflow-y-auto">
+            <SortTable initial={{ key: "rank", desc: false }} cols={[
+              { key: "rank", label: "#", desc: false, l: true },
+              { key: "team", label: "Team", desc: false, l: true },
+              { key: "off", label: <Term k="off_adj">Off</Term> },
+              { key: "def", label: <Term k="def_adj">Def</Term> },
+              { key: "st", label: <Term k="st">ST</Term> },
+              { key: "net", label: <Term k="team_eff">Net/gm</Term> },
+            ]} rows={teams.data.map((t) => ({
+              id: t.team,
+              sort: { rank: t.team_eff_rank, team: t.team, off: t.off_adj, def: t.def_adj, st: t.st, net: t.team_eff },
+              cells: {
+                rank: <span className="text-ink-3">{t.team_eff_rank}</span>,
+                team: <Link href={`/teams/${t.team}`} className="font-semibold hover:text-accent">{t.team}</Link>,
+                off: f.signed(t.off_adj), def: f.signed(t.def_adj), st: f.signed(t.st, 2),
+                net: <b>{f.signed(t.team_eff)}</b>,
+              },
+            }))} />
+          </div>
+          <Link href="/teams" className="text-xs text-accent mt-2 inline-block">All team stats →</Link>
           <Source meta={teams.meta} />
         </Panel>
         <Panel title="Offense vs defense, opponent-adjusted" className="lg:col-span-3">
