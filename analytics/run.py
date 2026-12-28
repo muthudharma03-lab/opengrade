@@ -19,7 +19,7 @@ def main():
     con = duckdb.connect(str(DB))
     con.execute("PRAGMA disable_progress_bar")
     have = {r[0] for r in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
-    missing = [t for t in ("raw_pbp", "raw_players", "raw_games", "raw_snaps", "raw_player_week") if t not in have]
+    missing = [t for t in ("raw_pbp", "raw_players", "raw_games", "raw_snaps") if t not in have]
     if missing:
         raise SystemExit(f"Missing data tables: {', '.join(missing)}. Run  python -m pipeline.ingest  first "
                          f"(or  python -m pipeline.ingest --only snaps  if only raw_snaps is missing).")
