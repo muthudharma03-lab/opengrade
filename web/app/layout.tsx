@@ -29,6 +29,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </nav>
             <div className="ml-auto"><Search /></div>
           </div>
+          {/* Phones: the same links in a row that scrolls sideways. */}
+          <nav className="md:hidden flex gap-5 overflow-x-auto px-4 pb-2 text-sm text-ink-2 whitespace-nowrap">
+            {NAV.map(([href, label]) => (
+              <Link key={href} href={href} className="hover:text-ink">{label}</Link>
+            ))}
+          </nav>
         </header>
         <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
         <footer className="border-t border-line text-xs text-ink-3">
