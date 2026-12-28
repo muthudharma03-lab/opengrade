@@ -15,7 +15,7 @@ export async function api<T>(path: string): Promise<Wrapped<T>> {
 }
 
 export type Team = {
-  team: string; season: number; games: number;
+  team: string; season: number; games: number; wins: number; losses: number; ties: number; ranks: Record<string, number>; [k: string]: unknown;
   off_adj: number; def_adj: number; st: number; team_eff: number;
   team_eff_rank: number; off_adj_rank: number; def_adj_rank: number; st_rank: number;
   off_adj_pass: number; off_adj_rush: number; def_adj_pass: number; def_adj_rush: number;
@@ -53,3 +53,6 @@ export type Leaders = {
   group: string; group_label: string; season: number; tier: Tier; columns: StatDef[]; players: StatRow[];
   qualify: string; not_public: string | null; groups: { key: string; label: string }[]; tiers: Record<Tier, StatDef[]>; sort: string;
 };
+
+export type TeamStatDef = { label: string; off: string | null; def: string | null; fmt: string; o_hib: boolean | null; d_hib: boolean | null; glossary: string | null };
+export type TeamTiers = Record<Tier, TeamStatDef[]>;

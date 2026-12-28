@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .glossary import GLOSSARY
-from .stats_catalog import ALL_TIERS, CATALOG, DEFAULT_SORT, GROUP_LABEL, NOT_PUBLIC, QUALIFY
+from .stats_catalog import TEAM_BLURB, TEAM_TIERS, ALL_TIERS, CATALOG, DEFAULT_SORT, GROUP_LABEL, NOT_PUBLIC, QUALIFY
 
 DB = Path(__file__).resolve().parents[1] / "data" / "warehouse.duckdb"
 app = FastAPI(title="OpenGrade API", version="0.1.0")
@@ -76,21 +76,45 @@ SELECT o.team, o.season, o.games,
   ro.rz_td_rate AS off_rz, rd.rz_td_rate AS def_rz,
   o.turnover_rate AS off_to, d.turnover_rate AS def_to,
   o.sack_hit_rate AS off_sack_hit, d.sack_hit_rate AS def_sack_hit, d.blitz_rate AS def_blitz,
-  p.neutral_secs_play AS neutral_pace
+  p.neutral_secs_play AS neutral_pace,
+  tb.* EXCLUDE (season, team, games)
 FROM team_side o
 JOIN team_side d ON d.team=o.team AND d.season=o.season AND d.side='defense'
 JOIN team_adj a ON a.team=o.team AND a.season=o.season
 LEFT JOIN team_redzone ro ON ro.team=o.team AND ro.season=o.season AND ro.side='offense'
 LEFT JOIN team_redzone rd ON rd.team=o.team AND rd.season=o.season AND rd.side='defense'
 LEFT JOIN team_pace p ON p.team=o.team AND p.season=o.season
+LEFT JOIN team_box tb ON tb.team=o.team AND tb.season=o.season
 WHERE o.side='offense' AND o.season = ?
 """
+
+
+def _team_ranks(allrows: list[dict]) -> None:
+    """Add t["ranks"][key] = 1..32 (1 = best) for every offense/defense stat in the team tiers."""
+    for t in allrows:
+        t["ranks"] = {}
+    for tier in ALL_TIERS:
+        for row in TEAM_TIERS[tier]:
+            for key, hib in ((row["off"], row["o_hib"]), (row["def"], row["d_hib"])):
+                if not key or hib is None:
+                    continue
+                vals = sorted((t[key] for t in allrows if t.get(key) is not None), reverse=hib)
+                for t in allrows:
+                    if t.get(key) is not None:
+                        t["ranks"][key] = vals.index(t[key]) + 1
 
 
 @app.get("/api/teams")
 def teams(season: int | None = None):
     season = season or meta()["current_season"]
-    return wrap(rows(TEAM_SQL + " ORDER BY team_eff DESC", [season]))
+    data = rows(TEAM_SQL + " ORDER BY team_eff DESC", [season])
+    _team_ranks(data)
+    return wrap(data)
+
+
+@app.get("/api/team-tiers")
+def team_tiers():
+    return wrap({"tiers": TEAM_TIERS, "blurb": TEAM_BLURB})
 
 
 def summary_line(t: dict, n: int) -> str:
@@ -108,6 +132,7 @@ def summary_line(t: dict, n: int) -> str:
 def team(team: str, season: int | None = None):
     season = season or meta()["current_season"]
     allrows = rows(TEAM_SQL, [season])
+    _team_ranks(allrows)
     t = next((r for r in allrows if r["team"] == team.upper()), None)
     if not t:
         raise HTTPException(404, "team not found")
@@ -121,7 +146,7 @@ def team(team: str, season: int | None = None):
     roster = rows("""SELECT player_id, name, position, rating, rating_lo, rating_hi, plays, rank
                      FROM ratings WHERE team=? AND season=? AND qualified ORDER BY position, rating DESC""",
                   [t["team"], season])
-    return wrap({"team": t, "weekly": weekly, "roster": roster})
+    return wrap({"team": t, "weekly": weekly, "roster": roster, "tiers": TEAM_TIERS, "blurb": TEAM_BLURB})
 
 
 def _meta_for(pos):

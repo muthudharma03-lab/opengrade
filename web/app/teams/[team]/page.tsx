@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { api, Team } from "@/lib/api";
+import { api, GlossaryItem, Team, TeamTiers } from "@/lib/api";
+import { TeamStatTiers } from "@/components/TeamTiers";
 import { f, ordinal } from "@/lib/format";
 import { Panel, RatingBar, SeasonPicker, Source, Stat, Term } from "@/components/ui";
 import { WeeklyLine } from "@/components/charts";
@@ -8,6 +9,7 @@ import { WeeklyLine } from "@/components/charts";
 type Detail = {
   team: Team;
   weekly: { week: number; opp: string; off_epa: number; def_epa: number }[];
+  tiers: TeamTiers; blurb: Record<string, string>;
   roster: { player_id: string; name: string; position: string; rating: number; rating_lo: number; rating_hi: number; plays: number; rank: number }[];
 };
 
@@ -20,24 +22,14 @@ async function TeamView({ p, sp }: { p: PageProps<"/teams/[team]">["params"]; sp
   const season = Number((await sp).season) || undefined;
   const r = await api<Detail>(`/api/teams/${team}${season ? `?season=${season}` : ""}`);
   const t = r.data.team;
+  const g = await api<GlossaryItem[]>("/api/glossary");
+  const glossary = Object.fromEntries(g.data.map((x) => [x.key, x]));
   const rk = (n: number) => `${ordinal(n)} of 32`;
-  const rows: [string, string, string, string][] = [
-    ["epa_play", "EPA per play", f.epa(t.off_epa), f.epa(t.def_epa)],
-    ["success_rate", "Success rate", f.pct(t.off_sr), f.pct(t.def_sr)],
-    ["epa_play", "Pass EPA per dropback", f.epa(t.off_pass_epa), f.epa(t.def_pass_epa)],
-    ["epa_play", "Rush EPA per carry", f.epa(t.off_rush_epa), f.epa(t.def_rush_epa)],
-    ["explosive_rate", "Explosive play rate", f.pct(t.off_explosive), f.pct(t.def_explosive)],
-    ["pts_drive", "Points per drive", t.off_pts_drive.toFixed(2), t.def_pts_drive.toFixed(2)],
-    ["third_down_rate", "Third-down rate", f.pct(t.off_3rd), f.pct(t.def_3rd)],
-    ["rz_td_rate", "Red-zone TD rate", f.pct(t.off_rz), f.pct(t.def_rz)],
-    ["turnover_rate", "Turnover rate", f.pct(t.off_to, 2), f.pct(t.def_to, 2)],
-    ["sack_hit_rate", "Sack + QB hit rate", f.pct(t.off_sack_hit), f.pct(t.def_sack_hit)],
-  ];
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-5xl font-bold uppercase">{t.team} <span className="text-ink-3 text-3xl">{t.season}</span></h1>
+          <h1 className="font-display text-5xl font-bold uppercase">{t.team} <span className="text-ink-3 text-3xl">{t.season} · {t.wins}–{t.losses}{t.ties ? `–${t.ties}` : ""}</span></h1>
           <p className="text-lg text-ink-2 mt-1">{t.summary}</p>
         </div>
         <SeasonPicker seasons={r.meta.seasons} current={t.season} base={`/teams/${t.team}`} />
@@ -54,17 +46,8 @@ async function TeamView({ p, sp }: { p: PageProps<"/teams/[team]">["params"]; sp
       </Panel>
 
       <div className="grid lg:grid-cols-2 gap-6 items-start">
-        <Panel title="Offense and defense stats">
-          <table className="data">
-            <thead><tr><th className="l">Stat</th><th>Offense</th><th>Defense allowed</th></tr></thead>
-            <tbody>{rows.map(([k, label, o, d], i) => (
-              <tr key={i}><td className="l"><Term k={k}>{label}</Term></td><td className="num">{o}</td><td className="num">{d}</td></tr>
-            ))}
-              <tr><td className="l"><Term k="proe">Pass rate over expected</Term></td><td className="num">{f.pct(t.proe)}</td><td className="text-ink-3">—</td></tr>
-              <tr><td className="l"><Term k="blitz_rate">Blitz rate</Term></td><td className="text-ink-3">—</td><td className="num">{f.pct(t.def_blitz)}</td></tr>
-              <tr><td className="l"><Term k="neutral_pace">Neutral pace</Term></td><td className="num">{t.neutral_pace?.toFixed(0)}s</td><td className="text-ink-3">—</td></tr>
-            </tbody>
-          </table>
+        <Panel title="Team stats">
+          <TeamStatTiers t={t} tiers={r.data.tiers} blurb={r.data.blurb} glossary={glossary} />
         </Panel>
         <Panel title="Week by week">
           <WeeklyLine weeks={r.data.weekly} />

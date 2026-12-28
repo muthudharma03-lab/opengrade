@@ -44,3 +44,19 @@ export function qualifyText(q: string) {
   const names: Record<string, string> = { att: "pass attempts", car: "carries", tgt: "targets", off_snaps: "offensive snaps", def_snaps: "defensive snaps", games: "games" };
   return `${m[2]}+ ${names[m[1]] ?? m[1]}`;
 }
+
+/** Extra formats used by team tiers. */
+export function fmtTeam(v: unknown, fmt: string): string {
+  if (v == null || (typeof v === "number" && !Number.isFinite(v))) return "—";
+  const n = Number(v);
+  switch (fmt) {
+    case "plus1": return (n >= 0 ? "+" : "") + n.toFixed(1);
+    case "plus3": return (n >= 0 ? "+" : "") + n.toFixed(3);
+    case "pct2": return (n * 100).toFixed(2) + "%";
+    case "secs": return n.toFixed(0) + "s";
+    default: return fmtStat(v, fmt);
+  }
+}
+
+/** Rank 1..n to a 0-100 score for tone(). */
+export const rankPct = (rank: number, n = 32) => Math.round(((n - rank) / (n - 1)) * 100);

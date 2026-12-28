@@ -120,3 +120,54 @@ NOT_PUBLIC = {
 }
 
 ALL_TIERS = ("beginner", "intermediate", "advanced")
+
+
+# ---- Team stats -------------------------------------------------------------------------
+# Each row: label, offense key, defense key, format, whether higher is better for the
+# offense column and for the defense column (defense values are what the team allowed
+# or, for turnovers and sacks, what it forced), glossary key.
+def T(label, o, d, fmt="d1", o_hib=True, d_hib=False, g=None):
+    return {"label": label, "off": o, "def": d, "fmt": fmt, "o_hib": o_hib, "d_hib": d_hib, "glossary": g}
+
+
+TEAM_TIERS = {
+    "beginner": [
+        T("Points per game", "o_ppg", "d_ppg"),
+        T("Total yards per game", "o_ypg", "d_ypg"),
+        T("Passing yards per game", "o_pass_ypg", "d_pass_ypg", g="net_pass_yards"),
+        T("Rushing yards per game", "o_rush_ypg", "d_rush_ypg"),
+        T("Turnovers (lost / forced)", "o_turnovers", "d_turnovers", "int", False, True, "turnovers"),
+        T("Sacks (allowed / made)", "o_sacks", "d_sacks", "int", False, True),
+        T("First downs per game", "o_fd_pg", "d_fd_pg"),
+    ],
+    "intermediate": [
+        T("Yards per play", "o_ypp", "d_ypp", "d2"),
+        T("Net yards per pass play", "o_ny_db", "d_ny_db", "d2", g="net_pass_yards"),
+        T("Yards per carry", "o_ypc", "d_ypc", "d2"),
+        T("Points per drive", "off_pts_drive", "def_pts_drive", "d2", g="pts_drive"),
+        T("Third-down rate", "off_3rd", "def_3rd", "pct", g="third_down_rate"),
+        T("Red-zone TD rate", "off_rz", "def_rz", "pct", g="rz_td_rate"),
+        T("Explosive play rate", "off_explosive", "def_explosive", "pct", g="explosive_rate"),
+        T("Penalties per game (team / opponents)", "o_pen_pg", "d_pen_pg", "d1", False, True),
+    ],
+    "advanced": [
+        T("Adjusted efficiency (per 100 plays)", "off_adj", "def_adj", "plus1", True, True, "off_adj"),
+        T("Adjusted pass efficiency", "off_adj_pass", "def_adj_pass", "plus1", True, True, "off_adj"),
+        T("Adjusted rush efficiency", "off_adj_rush", "def_adj_rush", "plus1", True, True, "off_adj"),
+        T("EPA per play", "off_epa", "def_epa", "plus3", g="epa_play"),
+        T("Success rate", "off_sr", "def_sr", "pct", g="success_rate"),
+        T("Pass EPA per dropback", "off_pass_epa", "def_pass_epa", "plus3", g="epa_play"),
+        T("Rush EPA per carry", "off_rush_epa", "def_rush_epa", "plus3", g="epa_play"),
+        T("Turnover rate", "off_to", "def_to", "pct2", False, True, "turnover_rate"),
+        T("Sack + QB hit rate", "off_sack_hit", "def_sack_hit", "pct", False, True, "sack_hit_rate"),
+        T("Pass rate over expected", "proe", None, "pctp", None, None, "proe"),
+        T("Blitz rate", None, "def_blitz", "pct", None, None, "blitz_rate"),
+        T("Neutral pace (sec per play)", "neutral_pace", None, "secs", None, None, "neutral_pace"),
+    ],
+}
+
+TEAM_BLURB = {
+    "beginner": "The box score: points, yards, turnovers and sacks.",
+    "intermediate": "Per-play and per-drive rates, so pace and volume don't skew things.",
+    "advanced": "EPA, success rate, and opponent-adjusted efficiency.",
+}

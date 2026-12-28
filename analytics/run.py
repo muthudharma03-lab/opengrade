@@ -10,6 +10,7 @@ from .ratings import position_ratings, MODEL_VERSION
 from .tables import ALL
 from .maps import build_maps
 from .player_stats import ALL as STATS_SQL
+from .team_box import TEAM_BOX
 
 DB = Path(__file__).resolve().parents[1] / "data" / "warehouse.duckdb"
 
@@ -19,6 +20,7 @@ def main():
     con.execute("PRAGMA disable_progress_bar")
     for q in ALL:
         con.execute(q)
+    con.execute(TEAM_BOX)
     adj = adjusted_table(con)
     con.register("adj_df", adj)
     con.execute("CREATE OR REPLACE TABLE team_adj AS SELECT * FROM adj_df")
