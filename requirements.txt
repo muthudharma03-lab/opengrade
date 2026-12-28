@@ -1,4 +1,4 @@
-duckdb>=1.1
+duckdb==2.0.1   # same version as requirements-api.txt so the hosted API can read the file
 pandas>=2.2
 numpy>=2.0
 scipy>=1.13

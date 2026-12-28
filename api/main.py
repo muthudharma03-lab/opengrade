@@ -5,21 +5,44 @@ and `meta.updated` so the frontend can show provenance on every panel.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
 import duckdb
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import data_sync
 from .glossary import GLOSSARY
 from .stats_catalog import TEAM_BLURB, TEAM_TIERS, ALL_TIERS, CATALOG, DEFAULT_SORT, GROUP_LABEL, NOT_PUBLIC, QUALIFY
 
-DB = Path(__file__).resolve().parents[1] / "data" / "warehouse.duckdb"
-app = FastAPI(title="OpenGrade API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+ROOT = Path(__file__).resolve().parents[1]
+# Locally: the full warehouse. Hosted: the slim serving copy (set OPENGRADE_DB).
+DB = Path(os.environ.get("OPENGRADE_DB") or ROOT / "data" / "warehouse.duckdb")
+app = FastAPI(title="OpenGrade API", version="0.2.0")
+
+
+@app.on_event("startup")
+def _startup():
+    data_sync.start(DB, on_swap=lambda: meta.cache_clear())
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": DB.exists(), "data_version": data_sync.local_version(DB) or None}
+
+
+@app.post("/api/admin/refresh")
+def refresh(authorization: str = Header(default="")):
+    token = os.environ.get("REFRESH_TOKEN", "")
+    if not token or not hmac.compare_digest(authorization, f"Bearer {token}"):
+        raise HTTPException(401, "bad token")
+    return {"result": data_sync.sync(DB, on_swap=lambda: meta.cache_clear())}
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
 def con():
@@ -44,8 +67,8 @@ def rows(sql: str, params=None) -> list[dict]:
 @lru_cache(maxsize=1)
 def meta() -> dict:
     m = rows("SELECT MAX(ingested_at) AS updated FROM manifest")[0]
-    seasons = [r["season"] for r in rows("SELECT DISTINCT season FROM plays ORDER BY 1")]
-    week = rows("SELECT MAX(week) AS w FROM plays WHERE season = ?", [seasons[-1]])[0]["w"]
+    seasons = [r["season"] for r in rows("SELECT DISTINCT season FROM team_weekly ORDER BY 1")]
+    week = rows("SELECT MAX(week) AS w FROM team_weekly WHERE season = ?", [seasons[-1]])[0]["w"]
     return {"updated": m["updated"], "seasons": seasons, "current_season": seasons[-1], "current_week": week}
 
 
@@ -137,12 +160,8 @@ def team(team: str, season: int | None = None):
     if not t:
         raise HTTPException(404, "team not found")
     t["summary"] = summary_line(t, len(allrows))
-    weekly = rows("""
-        SELECT week, ANY_VALUE(CASE WHEN posteam=? THEN defteam END) AS opp,
-          AVG(epa) FILTER (WHERE posteam=?) AS off_epa,
-          AVG(epa) FILTER (WHERE defteam=?) AS def_epa
-        FROM plays WHERE season=? AND season_type='REG' AND (posteam=? OR defteam=?)
-        GROUP BY week ORDER BY week""", [t["team"]] * 3 + [season] + [t["team"]] * 2)
+    weekly = rows("""SELECT week, opp, off_epa, def_epa FROM team_weekly
+                     WHERE season=? AND team=? ORDER BY week""", [season, t["team"]])
     roster = rows("""SELECT player_id, name, position, rating, rating_lo, rating_hi, plays, rank
                      FROM ratings WHERE team=? AND season=? AND qualified ORDER BY position, rating DESC""",
                   [t["team"], season])

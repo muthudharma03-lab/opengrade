@@ -1,0 +1,22 @@
+# Render Blueprint for the OpenGrade API (free plan).
+# Render -> New -> Blueprint -> pick this repo. It reads this file.
+services:
+  - type: web
+    name: opengrade-api
+    runtime: python
+    plan: free
+    region: virginia
+    branch: main
+    autoDeploy: true            # every push to main redeploys the API
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: OPENGRADE_DB
+        value: data/serving.duckdb
+      - key: DATA_URL          # https://github.com/<you>/<repo>/releases/download/data-latest/serving.duckdb
+        sync: false
+      - key: REFRESH_TOKEN     # copy this value into the GitHub secret REFRESH_TOKEN
+        generateValue: true

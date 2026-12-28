@@ -1,0 +1,96 @@
+# Nightly data refresh. Also runs when you push changes to the data or API code,
+# and any time you press "Run workflow" on the Actions tab.
+#
+# 1. Downloads the latest nflverse data and rebuilds every table.
+# 2. Runs the data checks. If any fail, it stops and the site keeps yesterday's data.
+# 3. Publishes a small serving database as a GitHub Release asset (tag data-latest).
+# 4. Tells the API to load it. The API also checks for new data every 30 minutes,
+#    so nothing breaks if this last call misses.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "17 10 * * *"     # every day, about 5-6 am US Eastern
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["pipeline/**", "analytics/**", "api/**", "tests/**", "requirements.txt"]
+
+permissions:
+  contents: write              # to update the data-latest release (and a rare keep-alive commit)
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Download data
+        run: |
+          python -m pipeline.ingest --only pbp ftn players games rosters snaps
+          # Official weekly stats are only used to check our numbers in the tests.
+          python -m pipeline.ingest --only player_week --seasons 2022-2024
+
+      - name: Build analytics
+        run: python -m analytics.run
+
+      - name: Data checks (stop here if anything is off)
+        run: python -m pytest -q tests
+
+      - name: Build serving database
+        run: |
+          python -m pipeline.serve_db
+          # The API must work from the small file alone.
+          OPENGRADE_DB=data/serving.duckdb python -m pytest -q tests/test_api.py
+          cp data/serving.version data/version.txt
+
+      - name: Publish to the data-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view data-latest >/dev/null 2>&1 || \
+            gh release create data-latest --title "Latest data" --notes "Rebuilt automatically by the Refresh data workflow. Data from nflverse (CC-BY 4.0) and FTN via nflverse (CC-BY-SA 4.0)." --latest=false
+          # Database first, version last, so the API never sees a new version before its file.
+          gh release upload data-latest data/serving.duckdb --clobber
+          gh release upload data-latest data/version.txt --clobber
+          echo "Published $(cat data/version.txt)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tell the API to load it
+        if: ${{ vars.API_URL != '' }}
+        env:
+          API_URL: ${{ vars.API_URL }}
+          REFRESH_TOKEN: ${{ secrets.REFRESH_TOKEN }}
+        run: |
+          # A sleeping free API can take a minute to wake; it loads the newest data on startup anyway.
+          for i in 1 2 3 4; do
+            if curl -fsS --max-time 120 -X POST "$API_URL/api/admin/refresh" -H "Authorization: Bearer $REFRESH_TOKEN"; then exit 0; fi
+            sleep 20
+          done
+          echo "::warning::Could not reach the API. It will pick up the new data on its next 30-minute check or restart."
+
+      - name: Keep scheduled runs alive
+        # GitHub pauses scheduled workflows in repos with no commits for 60 days.
+        if: github.event_name == 'schedule'
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep scheduled data refresh active"
+            git push
+          fi

@@ -58,7 +58,9 @@ def load(con: duckdb.DuckDBPyConnection, src: Source, files: list[tuple[Path, di
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seasons", default="2016-2026")
+    today = datetime.now(timezone.utc)
+    current = today.year if today.month >= 8 else today.year - 1   # NFL season that's underway (or just ended)
+    ap.add_argument("--seasons", default=f"2016-{current}")
     ap.add_argument("--only", nargs="*", help="subset of sources")
     a = ap.parse_args(argv)
     lo, hi = (int(x) for x in a.seasons.split("-"))

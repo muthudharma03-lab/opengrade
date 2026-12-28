@@ -80,3 +80,18 @@ JOIN agg o USING (season, team)
 JOIN agg_d d USING (season, team)
 LEFT JOIN pens pn ON pn.season = r.season AND pn.team = r.team
 """
+
+# Week-by-week team EPA (for the team page chart) and the season/week calendar,
+# so the API never needs the full play-by-play table.
+TEAM_WEEKLY = """
+CREATE OR REPLACE TABLE team_weekly AS
+WITH t AS (
+    SELECT season, week, posteam AS team, defteam AS opp, epa, 'off' AS side FROM plays WHERE season_type = 'REG'
+    UNION ALL
+    SELECT season, week, defteam, posteam, epa, 'def' FROM plays WHERE season_type = 'REG'
+)
+SELECT season, week, team, ANY_VALUE(opp) AS opp,
+       AVG(epa) FILTER (WHERE side = 'off') AS off_epa,
+       AVG(epa) FILTER (WHERE side = 'def') AS def_epa
+FROM t GROUP BY 1, 2, 3
+"""
