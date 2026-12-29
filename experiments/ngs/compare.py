@@ -10,6 +10,10 @@ dot to the same pass in nflverse play-by-play, and reports:
 LOCAL ONLY. The chart data belongs to the NFL. It is never committed (see
 .gitignore), never loaded by the API, and never shown on the live site.
 
+Your friend's matched_pass_<season>.parquet files (see fetch.py) already carry
+nflverse game_id and play_id, so they join straight to our plays. Other files are
+matched by game, passer, depth and result.
+
 Usage (from the project folder):
     python -m experiments.ngs.compare experiments/ngs/data/charts.csv
     python -m experiments.ngs.compare --demo        # fake dots, to test the script
@@ -63,12 +67,27 @@ def passer_key(name: pd.Series) -> pd.Series:
     return np.where(full, first.str[0] + "." + last.str.replace(" ", ""), n.str.replace(" ", ""))
 
 
+# Guesses for the spot columns, used when COLUMNS' names aren't in the file.
+X_GUESSES = ["x", "pass_x", "x_coord", "field_x", "land_x", "target_x", "ngs_x"]
+Y_GUESSES = ["y", "pass_y", "y_coord", "field_y", "land_y", "target_y", "ngs_y", "air_yards_ngs"]
+
+
 def load_ngs(path: Path) -> pd.DataFrame:
     df = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path)
-    df = df.rename(columns={v: k for k, v in COLUMNS.items()})
+    df = df.rename(columns={v: k for k, v in COLUMNS.items() if v in df.columns})
+    for key, guesses in (("x", X_GUESSES), ("y", Y_GUESSES)):
+        if key not in df.columns:
+            hit = next((g for g in guesses if g in df.columns), None)
+            if hit is None:
+                sys.exit(f"Can't find the {key} spot column. The file has: {', '.join(df.columns)}\n"
+                         f"Set COLUMNS['{key}'] at the top of this file to the right name.")
+            df = df.rename(columns={hit: key})
+    if {"game_id", "play_id"} <= set(df.columns):
+        return df                       # already matched to plays: we join on ids
     missing = set(COLUMNS) - set(df.columns)
     if missing:
-        sys.exit(f"Input is missing columns {sorted(missing)}. Edit COLUMNS at the top of this file.")
+        sys.exit(f"Input is missing columns {sorted(missing)}. The file has: {', '.join(df.columns)}\n"
+                 "Edit COLUMNS at the top of this file.")
     if X_FROM_SIDELINE:
         df["x"] = df["x"] - HALF_WIDTH
     df["result"] = norm_result(df["result"])
@@ -92,6 +111,11 @@ def load_pbp(seasons: list[int]) -> pd.DataFrame:
 
 def match(ngs: pd.DataFrame, pbp: pd.DataFrame) -> pd.DataFrame:
     """Pair dots with plays inside each game and passer. Cost = depth gap, outcome must agree."""
+    if {"game_id", "play_id"} <= set(ngs.columns):     # the friend's files are already matched
+        n = ngs[["game_id", "play_id", "x", "y"]].copy()
+        n["play_id"] = pd.to_numeric(n.play_id, errors="coerce")
+        p = pbp.assign(play_id=pd.to_numeric(pbp.play_id, errors="coerce"))
+        return n.merge(p, on=["game_id", "play_id"], how="inner")
     rows = []
     for key, dots in ngs.groupby(["season", "week", "team", "pkey"]):
         plays = pbp[(pbp.season == key[0]) & (pbp.week == key[1]) & (pbp.team == key[2]) & (pbp.pkey == key[3])]
@@ -180,7 +204,11 @@ def main() -> None:
         print("DEMO: fake dots built from real plays, so the numbers only test the script.")
     elif a.path:
         ngs = load_ngs(a.path)
-        pbp = load_pbp(sorted(ngs.season.unique().tolist()))
+        if "season" in ngs.columns:
+            seasons = ngs.season.unique().tolist()
+        else:                                  # nflverse game ids start with the season
+            seasons = ngs.game_id.astype(str).str[:4].astype(int).unique().tolist()
+        pbp = load_pbp(sorted(int(x) for x in seasons))
     else:
         ap.error("give a file path or --demo")
     report(ngs, match(ngs, pbp))

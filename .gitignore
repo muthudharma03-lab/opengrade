@@ -7,3 +7,6 @@ web/.next/
 # Next Gen Stats chart data is the NFL's. Local experiment only, never committed or published.
 experiments/ngs/data/
 experiments/ngs/out/
+
+# Tokens for experiments/ngs/fetch.py. Never commit.
+experiments/ngs/.env
