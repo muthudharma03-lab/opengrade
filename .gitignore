@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 web/node_modules/
 web/.next/
+
+# Next Gen Stats chart data is the NFL's. Local experiment only, never committed or published.
+experiments/ngs/data/
+experiments/ngs/out/
